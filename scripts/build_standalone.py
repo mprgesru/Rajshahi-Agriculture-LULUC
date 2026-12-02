@@ -50,6 +50,11 @@ def main() -> None:
         rel = str(p.relative_to(ROOT))
         images[rel] = "data:image/png;base64," + base64.b64encode(p.read_bytes()).decode()
 
+    tiles = {}
+    for p in sorted((ROOT / "assets/tiles").rglob("*.png")):
+        key = "/".join(p.relative_to(ROOT / "assets/tiles").with_suffix("").parts)
+        tiles[key] = base64.b64encode(p.read_bytes()).decode()
+
     css = (ROOT / "styles.css").read_text()
     maplibre = (ROOT / "assets/vendor/maplibre-gl.js").read_text()
     plotly = (ROOT / "assets/vendor/plotly.min.js").read_text()
@@ -60,6 +65,20 @@ def main() -> None:
         "<script>\n"
         f"window.__EMBEDDED__ = {json.dumps(embedded, separators=(',', ':'))};\n"
         f"window.__IMG__ = {json.dumps(images, separators=(',', ':'))};\n"
+        f"window.__TILES__ = {json.dumps(tiles, separators=(',', ':'))};\n"
+        'window.__TILE_URL__ = "localtiles://{z}/{x}/{y}";\n'
+        "(function(){\n"
+        "  const decode = (b64) => {\n"
+        "    const bin = atob(b64); const buf = new Uint8Array(bin.length);\n"
+        "    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);\n"
+        "    return buf.buffer;\n"
+        "  };\n"
+        "  maplibregl.addProtocol('localtiles', (params) => {\n"
+        "    const key = params.url.replace('localtiles://', '');\n"
+        "    const b64 = window.__TILES__[key];\n"
+        "    return b64 ? Promise.resolve({data: decode(b64)}) : Promise.reject(new Error('tile ' + key));\n"
+        "  });\n"
+        "})();\n"
         "(function(){\n"
         "  const orig = window.fetch ? window.fetch.bind(window) : null;\n"
         "  window.fetch = function(url, opts){\n"
@@ -95,7 +114,7 @@ def main() -> None:
 
     OUT.write_text(html, encoding="utf-8")
     mb = OUT.stat().st_size / 1e6
-    print(f"wrote {OUT}  ({mb:.1f} MB, {len(embedded)} JSON files, {len(images)} maps)")
+    print(f"wrote {OUT}  ({mb:.1f} MB, {len(embedded)} JSON, {len(images)} maps, {len(tiles)} tiles)")
 
 
 if __name__ == "__main__":

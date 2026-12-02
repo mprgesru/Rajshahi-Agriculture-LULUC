@@ -11,6 +11,8 @@ region of Bangladesh (Rajshahi, Chapai Nawabganj and Naogaon districts).
 - ERA5-Land daily temperature at six anchor points (1984–2025)
 - ESA WorldCover 2021 (class priors)
 - OCHA COD administrative boundaries (BBS)
+- A bundled OSM raster tile extract for the study area (z6–10), so the basemap
+  does not depend on external tile servers
 
 ## What is here
 
@@ -39,6 +41,11 @@ make climate    # CHIRPS + ERA5-Land + indices  (~10 min)
 make land       # Landsat composites + classification (~40 min, ~3 GB disk)
 make serve      # http://localhost:8000
 ```
+
+For a server-free copy, `python scripts/build_standalone.py` writes
+`Rajshahi-Dashboard.html` (self-contained: data, charts, classified maps and a
+1.2 MB local OSM tile extract for the study area). It opens by double-click and
+works without any network access.
 
 Requires ~5 GB RAM headroom and ~10 GB disk. The Landsat stage is tile-wise and
 memory-bounded.

@@ -100,15 +100,15 @@ function baseStyle() {
     version: 8,
     sources: {
       osm: {
-        type: "raster", tileSize: 256,
-        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+        type: "raster", tileSize: 256, maxzoom: 10,
+        tiles: [window.__TILE_URL__ || "assets/tiles/{z}/{x}/{y}.png"],
         attribution: "© OpenStreetMap contributors",
       },
     },
     layers: [
       { id: "bg", type: "background", paint: { "background-color": "#e9f1f2" } },
       { id: "osm", type: "raster", source: "osm",
-        paint: { "raster-opacity": 0.8, "raster-saturation": -0.6, "raster-contrast": 0.05, "raster-brightness-max": 0.95 } },
+        paint: { "raster-opacity": 0.92, "raster-saturation": -0.4, "raster-contrast": 0.02, "raster-brightness-max": 1.0 } },
     ],
   };
 }
