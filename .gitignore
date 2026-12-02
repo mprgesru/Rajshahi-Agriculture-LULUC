@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Generated inputs and intermediates
+data/raw/
+data/interim/
+data/processed/
+
+# Dashboard artifacts ARE committed so GitHub Pages can serve them
+!data/dashboard/
+!data/dashboard/**
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/

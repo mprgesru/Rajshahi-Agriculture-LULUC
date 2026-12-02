@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Greater Rajshahi · Agricultural Land Transformation Observatory</title>
+<link rel="stylesheet" href="assets/vendor/maplibre-gl.css" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="mark">RJ</div>
+    <div>
+      <h1>Agricultural Land Transformation Observatory</h1>
+      <p class="sub">Greater Rajshahi · Rajshahi – Chapai Nawabganj – Naogaon, Bangladesh</p>
+    </div>
+  </div>
+  <div class="meta">
+    <span id="period-badge" class="badge">1987 – 2025</span>
+    <span class="badge ghost">Secondary data only</span>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-view="overview">Overview</button>
+  <button class="tab" data-view="land">Land change</button>
+  <button class="tab" data-view="climate">Climate &amp; water</button>
+  <button class="tab" data-view="upazila">Upazila profiles</button>
+  <button class="tab" data-view="methods">Methods &amp; data</button>
+</nav>
+
+<main>
+  <!-- ------------------------------------------------------------ OVERVIEW -->
+  <section class="view active" id="view-overview">
+    <div class="kpis" id="kpis"></div>
+
+    <div class="grid-2">
+      <div class="card map-card">
+        <div class="card-head">
+          <h2>Where change is happening</h2>
+          <select id="overview-metric" class="select">
+            <option value="crop_change_pct">Cropland change 1988–2025 (%)</option>
+            <option value="orchard_change_pct">Orchard / tree change (%)</option>
+            <option value="p_annual">Mean annual rainfall (mm)</option>
+            <option value="heat_days_35">Heat days ≥35 °C (days/yr)</option>
+            <option value="cdd_monsoon">Longest monsoon dry spell (days)</option>
+          </select>
+        </div>
+        <div id="map-overview" class="map"></div>
+        <div class="legend" id="legend-overview"></div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>Land-cover composition</h2><span class="hint">ha, all epochs</span></div>
+          <div id="chart-composition" class="chart"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Rainfall &amp; drought signal</h2><span class="hint">1991–2020 baseline</span></div>
+          <div id="chart-rainfall" class="chart"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>What the dashboard is telling us</h2></div>
+      <ul class="insights" id="insights"></ul>
+    </div>
+  </section>
+
+  <!-- ----------------------------------------------------------- LAND CHANGE -->
+  <section class="view" id="view-land">
+    <div class="card">
+      <div class="card-head">
+        <h2>Land-cover change by epoch</h2>
+        <div class="epochs" id="epoch-buttons"></div>
+      </div>
+      <div class="land-layout">
+        <div class="map-wrap">
+          <div id="map-land" class="map tall"></div>
+          <div class="legend" id="legend-land"></div>
+          <div class="epoch-caption" id="epoch-caption"></div>
+        </div>
+        <div class="stack">
+          <div class="card inset">
+            <div class="card-head"><h2>Area by class</h2>
+            <button class="epoch-btn" id="dl-land">CSV</button></div>
+            <div id="chart-land-area" class="chart short"></div>
+          </div>
+          <div class="card inset">
+            <div class="card-head"><h2>Dominant transitions</h2><span class="hint">1988 → 2025, ha</span></div>
+            <div id="chart-transitions" class="chart short"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>Upazila ranking</h2><select id="rank-metric" class="select">
+          <option value="crop_change_pct">Cropland change (%)</option>
+          <option value="orchard_change_pct">Orchard change (%)</option>
+          <option value="c2">Orchard area (ha)</option>
+          <option value="c1">Cropland area (ha)</option>
+        </select></div>
+        <div id="chart-rank" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Transition matrix</h2><span class="hint">1988 → 2025</span></div>
+        <div id="chart-matrix" class="chart"></div>
+      </div>
+    </div>
+
+    <div class="card notice" id="land-notice">
+      <strong>Provisional classification.</strong> Land-cover classes are produced by a
+      LightGBM model trained on ESA WorldCover 2021 and applied to multi-season Landsat
+      composites. Historical epochs have not yet been validated against field or
+      visual-interpretation reference points, so area change should be read as a
+      modelled signal with uncertainty, not as a cadastral measurement.
+    </div>
+  </section>
+
+  <!-- -------------------------------------------------------------- CLIMATE -->
+  <section class="view" id="view-climate">
+    <div class="kpis" id="climate-kpis"></div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Standardised precipitation index, SPI-3</h2>
+        <div class="seg" id="spi-toggle">
+          <button class="seg-btn active" data-spi="spi3">SPI-3</button>
+          <button class="seg-btn" data-spi="spi6">SPI-6</button>
+          <button class="seg-btn" data-spi="spi12">SPI-12</button>
+        </div>
+      </div>
+      <div id="chart-spi" class="chart heat"></div>
+      <p class="caption">Blue = wet, red = dry. Each cell is one month; rows are years.
+        The 1991–2020 baseline is used for anomalies.</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>Seasonal rainfall</h2><span class="hint">mm/year</span></div>
+        <div id="chart-seasonal" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Heat exposure</h2><span class="hint">days ≥35 °C</span></div>
+        <div id="chart-heat" class="chart"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>Monsoon onset &amp; dry spells</h2></div>
+        <div id="chart-onset" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Water-stress profile by upazila</h2>
+          <select id="stress-metric" class="select">
+            <option value="p_annual">Annual rainfall (mm)</option>
+            <option value="heat_days_35">Heat days (days/yr)</option>
+            <option value="cdd_monsoon">Dry spell (days)</option>
+            <option value="spi12">Mean SPI-12 (2015–25)</option>
+          </select>
+        </div>
+        <div id="chart-stress" class="chart"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- -------------------------------------------------------------- UPAZILA -->
+  <section class="view" id="view-upazila">
+    <div class="card">
+      <div class="card-head">
+        <h2>Upazila profile</h2>
+        <select id="upazila-select" class="select wide"></select>
+      </div>
+      <div class="profile" id="profile"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>Rainfall history</h2></div>
+        <div id="chart-up-rain" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Land-cover change</h2></div>
+        <div id="chart-up-land" class="chart"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>All upazilas</h2>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="hint">click a row to load the profile</span>
+          <button class="epoch-btn" id="dl-upazila">Download CSV</button>
+        </div></div>
+      <div class="table-wrap"><table id="upazila-table" class="data-table"></table></div>
+    </div>
+  </section>
+
+  <!-- -------------------------------------------------------------- METHODS -->
+  <section class="view" id="view-methods">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>Data sources</h2></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Layer</th><th>Source</th><th>Resolution / period</th></tr></thead>
+            <tbody>
+              <tr><td>Administrative boundaries</td><td>OCHA COD / BBS via HDX</td><td>District, upazila; 2024 vintage</td></tr>
+              <tr><td>Rainfall</td><td>CHIRPS v2.0 monthly</td><td>0.05°, 1981–2025</td></tr>
+              <tr><td>Temperature, ET₀</td><td>ERA5-Land via Open-Meteo; Hargreaves ET₀</td><td>0.1°, 6 anchors, 1984–2025</td></tr>
+              <tr><td>Land surface</td><td>Landsat 4/5/7/8/9 C2 L2</td><td>30 m, 1987–2025, dry + monsoon</td></tr>
+              <tr><td>Class labels</td><td>ESA WorldCover 2021</td><td>10 m, 2021</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>How to read this dashboard</h2></div>
+        <ul class="insights">
+          <li><strong>Associations, not causes.</b> Conversion patterns are compared with
+            climate and terrain; no causal claim is made.</li>
+          <li><strong>Two scales.</strong> Climate indicators are aggregated from 0.05–0.1°
+            grids to upazilas; land cover is 30 m. Pixel-level climate claims are not supported.</li>
+          <li><strong>Food security is not yet measured.</strong> The dashboard carries
+            environmental and land-use evidence only. Household food-security indicators
+            require the primary survey (Track B).</li>
+          <li><strong>Historical epochs are provisional.</strong> See the accuracy note on the
+            Land change tab.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Reproducibility</h2></div>
+      <p class="body-text">
+        Every layer on this page is generated by the pipeline in <code>src/rj/</code> from
+        open data, with no credentials. Rebuild with <code>make all</code>; the pipeline
+        writes manifests with source URLs, dates and checksums alongside each artifact.
+      </p>
+      <div id="manifest" class="manifest"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>Greater Rajshahi Agricultural Land Transformation Observatory</span>
+  <span id="build-stamp"></span>
+</footer>
+
+<script src="assets/vendor/maplibre-gl.js"></script>
+<script src="assets/vendor/plotly.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
