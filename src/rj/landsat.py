@@ -76,6 +76,16 @@ def _select_items(cat, bbox, start, end, max_scenes=4, cloud=50):
     )
     if not items:
         raise RuntimeError(f"no scenes {start}..{end}")
+    # keep only scenes whose footprint contains the AOI centre; this avoids
+    # picking a very clear scene from an adjacent path that covers a corner.
+    cx, cy = 88.55, 24.66
+    centred = [
+        it for it in items
+        if it.bbox[0] - 0.15 <= cx <= it.bbox[2] + 0.15
+        and it.bbox[1] - 0.15 <= cy <= it.bbox[3] + 0.15
+    ]
+    if centred:
+        items = centred
     df = pd.DataFrame(
         {
             "i": range(len(items)),
@@ -84,7 +94,7 @@ def _select_items(cat, bbox, start, end, max_scenes=4, cloud=50):
         }
     )
     keep = (
-        df.sort_values("cloud").groupby("month").head(2).sort_values("cloud").head(max_scenes)["i"].tolist()
+        df.sort_values("cloud").groupby("month").head(3).sort_values("cloud").head(max_scenes)["i"].tolist()
     )
     return [items[i] for i in keep]
 
@@ -117,7 +127,7 @@ def _indices(ds: xr.Dataset) -> xr.Dataset:
     return out
 
 
-def build_composite(epoch: dict, season: str, bbox, bounds_utm, cat, tiles=3) -> Path:
+def build_composite(epoch: dict, season: str, bbox, bounds_utm, cat, tiles=4) -> Path:
     """Tile-wise median composite to keep peak memory under ~800 MB."""
     dest = OUT / f"composite_{epoch['id']}_{season}.tif"
     if dest.exists():
@@ -246,7 +256,7 @@ def classify(bounds_utm, shape) -> dict:
     with rasterio.open(mon25) as d1:
         v2 = d1.read(7, out_shape=small)
     idx_bands = list(range(12))
-    valid = (v1 > 0.18) & (v2 > 0.18) & np.all(X_small > -100, axis=0)
+    valid = (v1 > 0.5) & (v2 > 0.5) & np.all(X_small > -100, axis=0)
 
     # worldcover sampled at the same coarse grid
     wc_full = worldcover_labels(bounds_utm, shape)
@@ -295,7 +305,7 @@ def classify(bounds_utm, shape) -> dict:
                     vd = d0.read(7, window=win)
                 with rasterio.open(pmon) as d1:
                     vm = d1.read(7, window=win)
-                ok = (vd > 0.18) & (vm > 0.18) & np.all(Xb > -100, axis=0)
+                ok = (vd > 0.5) & (vm > 0.5) & np.all(Xb > -100, axis=0)
                 pred = np.zeros((h, nx), dtype="uint8")
                 flat = pred.reshape(-1)
                 j = np.flatnonzero(ok)
@@ -313,54 +323,67 @@ def classify(bounds_utm, shape) -> dict:
 
 
 def transitions(upazilas, bounds_utm, shape) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Pairwise transition matrices and per-epoch areas.
+
+    Cloud gaps differ between epochs, so a single global common mask would
+    discard most of the study area. Instead:
+      * transitions use the valid overlap of each epoch pair;
+      * areas use each epoch's own valid pixels, and coverage is reported.
+    """
     ep = [e["id"] for e in config.epochs()["epochs"]]
     stacks = {}
     for e in ep:
         with rasterio.open(OUT / f"class_{e}.tif") as ds:
             stacks[e] = ds.read(1)
 
-    # restrict to AOI
     aoi = gpd.read_parquet(config.PROCESSED / "aoi" / "aoi.parquet").to_crs(32645)
     transform = rasterio.transform.from_bounds(*bounds_utm, shape[1], shape[0])
     inside = rasterize([(aoi.geometry.iloc[0], 1)], out_shape=shape, transform=transform,
                        fill=0, dtype="uint8").astype(bool)
 
-    # Common analysis mask: a pixel must be classified in every epoch, so that
-    # area and transition comparisons are not distorted by epoch-specific gaps.
-    common = inside.copy()
-    for e in ep:
-        common &= stacks[e] > 0
-
     px_ha = 30 * 30 / 10_000
     rows = []
     for a, b in zip(ep[:-1], ep[1:]):
         A, B = stacks[a], stacks[b]
-        m = common
+        m = inside & (A > 0) & (B > 0)
         ct = pd.crosstab(A[m], B[m])
         for i in ct.index:
             for j in ct.columns:
                 rows.append({"epoch_from": a, "epoch_to": b, "from": int(i), "to": int(j),
                              "pixels": int(ct.loc[i, j]), "area_ha": float(ct.loc[i, j] * px_ha)})
+    # full-period pair (first -> last) for the headline transition matrix
+    A, B = stacks[ep[0]], stacks[ep[-1]]
+    m = inside & (A > 0) & (B > 0)
+    ct = pd.crosstab(A[m], B[m])
+    for i in ct.index:
+        for j in ct.columns:
+            rows.append({"epoch_from": ep[0], "epoch_to": ep[-1], "from": int(i), "to": int(j),
+                         "pixels": int(ct.loc[i, j]), "area_ha": float(ct.loc[i, j] * px_ha)})
+
     trans = pd.DataFrame(rows)
+    trans = trans.drop_duplicates(subset=["epoch_from", "epoch_to", "from", "to"], keep="last")
     trans["from_name"] = trans["from"].map({k: v[0] for k, v in CLASSES.items()})
     trans["to_name"] = trans["to"].map({k: v[0] for k, v in CLASSES.items()})
     trans.to_parquet(OUT / "transitions.parquet", index=False)
 
-    # per-upazila area by epoch
     labels = rasterize(
         [(g, i + 1) for i, g in enumerate(upazilas.to_crs(32645).geometry)],
         out_shape=shape, transform=transform, fill=0, dtype="int32",
     )
     rows = []
     for e in ep:
-        A = np.where(common, stacks[e], 0)
+        A = stacks[e]
+        valid = inside & (A > 0)
         for c in CLASSES:
-            cnt = np.bincount(labels[(A == c)], minlength=len(upazilas) + 1)
+            cnt = np.bincount(labels[valid & (A == c)], minlength=len(upazilas) + 1)
             for i, up in enumerate(upazilas.itertuples()):
                 rows.append({"epoch": e, "upazila": up.upazila, "district": up.district,
                              "class": c, "area_ha": float(cnt[i + 1] * px_ha)})
     area = pd.DataFrame(rows)
     area.to_parquet(OUT / "upazila_lulc.parquet", index=False)
+
+    coverage = {int(e): round(float((inside & (stacks[e] > 0)).sum() * px_ha), 0) for e in ep}
+    config.write_manifest(OUT / "coverage.json", coverage)
     return trans, area
 
 
@@ -382,7 +405,7 @@ def export_dashboard(upazilas, bounds_utm, shape, trans, area, acc_stats):
         for c, col in COLORS.items():
             rgba[(a == c) & inside] = col
         img = Image.fromarray(rgba)
-        img.thumbnail((2200, 2200), Image.NEAREST)
+        img.thumbnail((1800, 1800), Image.NEAREST)
         img.save(D / "lulc" / f"class_{e['id']}.png", optimize=True)
 
     x0, y0, x1, y1 = bounds_utm
@@ -390,27 +413,43 @@ def export_dashboard(upazilas, bounds_utm, shape, trans, area, acc_stats):
         {"bounds_utm": [x0, y0, x1, y1], "epsg": 32645,
          "bounds_wgs84": list(gpd.GeoSeries([aoi.geometry.iloc[0]], crs=32645).to_crs(4326).total_bounds.tolist())}))
 
-    # area series by epoch (regional)
+    # area share by epoch (regional). Because coverage differs between epochs,
+    # the dashboard plots share of mapped area, with absolute ha in tooltips.
     reg = area.groupby(["epoch", "class"])["area_ha"].sum().reset_index()
     reg["class_name"] = reg["class"].map({k: v[0] for k, v in CLASSES.items()})
-    out = {str(e["id"]): {} for e in ep}
-    for r in reg.itertuples():
-        out[str(r.epoch)][r.class_name] = round(float(r.area_ha), 0)
+    totals = reg.groupby("epoch")["area_ha"].sum()
+    out_area, out_share = {}, {}
+    for e in ep:
+        eid = str(e["id"])
+        sub = reg[reg["epoch"] == e["id"]]
+        out_area[eid] = {r.class_name: round(float(r.area_ha), 0) for r in sub.itertuples()}
+        out_share[eid] = {
+            r.class_name: round(float(100 * r.area_ha / totals.loc[e["id"]]), 2)
+            for r in sub.itertuples()
+        }
+    mapped_ha = {str(k): round(float(v), 0) for k, v in totals.items()}
     (D / "series" / "lulc_area.json").write_text(json.dumps(
         {"meta": {"epochs": [e["label"] for e in ep], "unit": "ha",
                   "note": "WorldCover-trained model; provisional, see methods"},
-         "area": out}))
+         "area": out_area, "share": out_share, "mapped_ha": mapped_ha}))
 
-    # upazila latest + change
+    # upazila latest + change (baseline = first epoch with >=40% coverage)
+    aoi_ha = float(inside.sum() * 30 * 30 / 10_000)
+    base_epoch = ep[0]["id"]
+    for e in ep:
+        if totals.get(e["id"], 0) / aoi_ha >= 0.4:
+            base_epoch = e["id"]
+            break
     latest = area[area["epoch"] == ep[-1]["id"]]
-    first = area[area["epoch"] == ep[0]["id"]]
+    base = area[area["epoch"] == base_epoch]
     piv_l = latest.pivot_table(index=["upazila", "district"], columns="class", values="area_ha", aggfunc="sum").fillna(0)
-    piv_f = first.pivot_table(index=["upazila", "district"], columns="class", values="area_ha", aggfunc="sum").fillna(0)
+    piv_f = base.pivot_table(index=["upazila", "district"], columns="class", values="area_ha", aggfunc="sum").fillna(0)
     piv_l.columns = [f"c{int(c)}" for c in piv_l.columns]
     piv_f.columns = [f"f{int(c)}" for c in piv_f.columns]
     j = piv_l.join(piv_f).reset_index()
     j["crop_change_pct"] = 100 * (j.get("c1", 0) - j.get("f1", 0)) / j.get("f1", np.nan).replace(0, np.nan)
     j["orchard_change_pct"] = 100 * (j.get("c2", 0) - j.get("f2", 0)) / j.get("f2", np.nan).replace(0, np.nan)
+    j["baseline_epoch"] = base_epoch
     g = upazilas.merge(j, on=["upazila", "district"], how="left")
     geoio.write_geojson(g, D / "layers" / "upazila_lulc.geojson")
 
@@ -418,20 +457,19 @@ def export_dashboard(upazilas, bounds_utm, shape, trans, area, acc_stats):
     t = trans.groupby(["epoch_from", "epoch_to", "from_name", "to_name"])["area_ha"].sum().reset_index()
     t.to_json(D / "series" / "transitions.json", orient="records")
 
-    # summary
     tot = area[area["epoch"] == ep[-1]["id"]].groupby("class")["area_ha"].sum()
-    tot0 = area[area["epoch"] == ep[0]["id"]].groupby("class")["area_ha"].sum()
+    tot0 = area[area["epoch"] == base_epoch].groupby("class")["area_ha"].sum()
     summary = {
         "epochs": [e["id"] for e in ep],
+        "baseline_epoch": base_epoch,
         "area_ha_latest": {CLASSES[int(k)][0]: round(float(v), 0) for k, v in tot.items()},
-        "area_ha_first": {CLASSES[int(k)][0]: round(float(v), 0) for k, v in tot0.items()},
+        "area_ha_baseline": {CLASSES[int(k)][0]: round(float(v), 0) for k, v in tot0.items()},
+        "mapped_ha": mapped_ha,
+        "aoi_ha": round(aoi_ha, 0),
         "cropland_change_pct": round(float(100 * (tot.get(1, 0) - tot0.get(1, 0)) / tot0.get(1, 0)), 1),
         "orchard_change_pct": round(float(100 * (tot.get(2, 0) - tot0.get(2, 0)) / tot0.get(2, 0)), 1),
         "water_change_pct": round(float(100 * (tot.get(4, 0) - tot0.get(4, 0)) / tot0.get(4, 0)), 1),
         "accuracy": acc_stats,
-        "common_valid_px": int(common.sum()),
-        "common_valid_ha": round(float(common.sum() * px_ha), 0),
-        "aoi_ha": round(float(inside.sum() * px_ha), 0),
     }
     config.write_manifest(OUT / "lulc_summary.json", summary)
     config.write_manifest(D / "lulc_summary.json", summary)

@@ -40,8 +40,9 @@
         <div class="card-head">
           <h2>Where change is happening</h2>
           <select id="overview-metric" class="select">
-            <option value="crop_change_pct">Cropland change 1988–2025 (%)</option>
-            <option value="orchard_change_pct">Orchard / tree change (%)</option>
+            <option value="c1">Cropland area 2024/25 (ha)</option>
+            <option value="c2">Orchard / tree area 2024/25 (ha)</option>
+            <option value="c4">Water area 2024/25 (ha)</option>
             <option value="p_annual">Mean annual rainfall (mm)</option>
             <option value="heat_days_35">Heat days ≥35 °C (days/yr)</option>
             <option value="cdd_monsoon">Longest monsoon dry spell (days)</option>
@@ -53,7 +54,7 @@
 
       <div class="stack">
         <div class="card">
-          <div class="card-head"><h2>Land-cover composition</h2><span class="hint">ha, all epochs</span></div>
+          <div class="card-head"><h2>Land-cover composition</h2><span class="hint">% of mapped area</span></div>
           <div id="chart-composition" class="chart"></div>
         </div>
         <div class="card">
@@ -78,7 +79,7 @@
       </div>
       <div class="land-layout">
         <div class="map-wrap">
-          <div id="map-land" class="map tall"></div>
+          <img id="land-img" class="land-img" alt="Classified land cover, 2024/25" />
           <div class="legend" id="legend-land"></div>
           <div class="epoch-caption" id="epoch-caption"></div>
         </div>
@@ -99,10 +100,9 @@
     <div class="grid-2">
       <div class="card">
         <div class="card-head"><h2>Upazila ranking</h2><select id="rank-metric" class="select">
-          <option value="crop_change_pct">Cropland change (%)</option>
-          <option value="orchard_change_pct">Orchard change (%)</option>
-          <option value="c2">Orchard area (ha)</option>
-          <option value="c1">Cropland area (ha)</option>
+          <option value="c1">Cropland area 2024/25 (ha)</option>
+          <option value="c2">Orchard area 2024/25 (ha)</option>
+          <option value="c4">Water area 2024/25 (ha)</option>
         </select></div>
         <div id="chart-rank" class="chart"></div>
       </div>
@@ -185,7 +185,7 @@
         <div id="chart-up-rain" class="chart"></div>
       </div>
       <div class="card">
-        <div class="card-head"><h2>Land-cover change</h2></div>
+        <div class="card-head"><h2>Heat &amp; dry-spell history</h2></div>
         <div id="chart-up-land" class="chart"></div>
       </div>
     </div>

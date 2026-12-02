@@ -22,15 +22,19 @@ is not itself a reporting unit.
 - **Seasons:** dry (1 Jan – 30 Apr) and monsoon (1 Sep – 31 Oct). These bracket the
   boro and aman seasons and maximise the contrast between irrigated annual cropland
   and permanent water.
-- **Scene selection:** cloud cover < 50 %, up to two scenes per calendar month, six
-  scenes per epoch-season, chosen by lowest cloud cover.
+- **Scene selection:** cloud cover < 50 %, up to three scenes per calendar month,
+  4–8 scenes per epoch-season (8 for 1987/88 and 2024/25, 4–6 elsewhere), chosen by
+  lowest cloud cover and restricted to scenes whose footprint contains the study-area
+  centre. This prevents a very clear scene from an adjacent path being selected when
+  it covers only a corner of the AOI.
 - **Cloud mask:** QA_PIXEL bits 1–4 (dilated cloud, cirrus, cloud, cloud shadow) plus
   the fill bit. Masked pixels are excluded from the median.
 - **Indices:** NDVI, NDWI (McFeeters), MNDWI, NDBI, BSI, GCVI. Reflectance is scaled
   as `DN × 2.75e-5 − 0.2`.
-- **Compositing:** per-pixel median over the selected scenes, computed in 3 × 3 tiles
-  to keep peak memory below ~800 MB. A valid-fraction band records how many scenes
-  contributed to each pixel.
+- **Compositing:** per-pixel median over the selected scenes, computed in 3 × 3 or
+  4 × 4 tiles to keep peak memory below ~800 MB. A valid-fraction band records the
+  share of scenes contributing to each pixel. A pixel is analysed only where at least
+  half of the selected scenes are cloud-free in both seasons.
 
 ## 3. Classification
 
@@ -41,11 +45,18 @@ The classification is **provisional** and is labelled as such everywhere.
 - **Features:** the 12 index bands from the 2025 dry and monsoon composites.
 - **Model:** LightGBM multiclass (300 trees, 63 leaves, learning rate 0.07), trained on
   a stratified sample of 30,000 pixels (75/25 split), applied to every epoch.
-- **Agreement:** measured against WorldCover on held-out pixels. This is
-  *cross-product agreement*, not accuracy against ground truth, because WorldCover is
-  also the label source.
+- **Agreement:** measured against WorldCover on held-out pixels (68.1 % in the current
+  run). This is *cross-product agreement*, not accuracy against ground truth, because
+  WorldCover is also the label source.
+- **Coverage:** mapped area differs by epoch — 39 % (1987/88), 47 % (1994/95),
+  39 % (2004/05), 27 % (2014/15), 89 % (2024/25). Cloud gaps do not overlap between
+  epochs, so a single common mask would have discarded most of the study area.
+  Transitions therefore use each epoch pair's valid overlap, and areas use each
+  epoch's own valid pixels. Composition is reported as a share of mapped area.
 - **Post-processing:** none beyond the model output. No temporal smoothing, no minimum
   mapping unit, no manual edits.
+- **Baseline for change:** 1994/95, the first epoch with at least 40 % coverage.
+  1987/88 is retained as context but its coverage and class balance are weaker.
 
 ### Why this is not yet a validated land-cover map
 

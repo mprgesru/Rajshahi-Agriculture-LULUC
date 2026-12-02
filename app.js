@@ -13,11 +13,12 @@ const CLASS_LABEL = {
 const PLOT_CFG = { displayModeBar: false, responsive: true };
 const FONT = { family: "Inter, DM Sans, system-ui, sans-serif", size: 11.5, color: "#3a5563" };
 
+window.state = null;
 const state = {
   upazilas: null, climate: null, lulc: null,
   monthly: null, annual: null, lulcArea: null, transitions: null, bounds: null,
   upazilaAnnual: null,
-  maps: {}, selected: null, epoch: null, spi: "spi3", metric: "crop_change_pct",
+  maps: {}, selected: null, epoch: null, spi: "spi3", metric: "c1",
 };
 
 /* ------------------------------------------------------------------ utils */
@@ -44,7 +45,7 @@ function rampColor(t, ramp) {
   const a = hexToRgb(ramp[i]), b = hexToRgb(ramp[Math.min(i + 1, ramp.length - 1)]);
   return `rgb(${Math.round(a[0] + (b[0] - a[0]) * f)},${Math.round(a[1] + (b[1] - a[1]) * f)},${Math.round(a[2] + (b[2] - a[2]) * f)})`;
 }
-const SEQ = ["#eef6f7", "#c9e2e6", "#8fc4cd", "#4f9dab", "#1d7a8c", "#12505f"];
+const SEQ = ["#d3e8ec", "#a5cdd6", "#74b0bd", "#4493a3", "#227080", "#0f4f5c"];
 const DIV = ["#8c2f39", "#c9622f", "#f2e8cf", "#9ec9d1", "#2c7f8f", "#12505f"];
 
 const layout = (title = "", extra = {}) => ({
@@ -121,7 +122,7 @@ function initMap(id, opts = {}) {
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
   map.addControl(new maplibregl.AttributionControl({ compact: true }));
-  map.on("load", () => {
+  map.on("style.load", () => {
     map.addSource("upazilas", { type: "geojson", data: state.joined });
     map.addLayer({
       id: "up-fill", type: "fill", source: "upazilas",
@@ -162,10 +163,30 @@ function initMap(id, opts = {}) {
           <div class="pop-row"><span>Cropland</span><span>${fmt(p.c1)} ha</span></div>`)
         .addTo(map);
     });
+    if (opts.lulc) addLulcLayer(map, state.epoch || "2025");
     if (opts.onLoad) opts.onLoad(map);
   });
   state.maps[id] = map;
+  window['map_' + id] = map;
   return map;
+}
+
+function addLulcLayer(map, epoch) {
+  if (!state.bounds) return;
+  if (!map.getSource("lulc")) {
+    map.addSource("lulc", {
+      type: "image",
+      url: DATA + `lulc/class_${epoch}.png`,
+      coordinates: imageCoords(state.bounds.bounds_wgs84),
+    });
+  }
+  if (!map.getLayer("lulc-layer")) {
+    map.addLayer(
+      { id: "lulc-layer", type: "image", source: "lulc", paint: { "raster-opacity": 0.9 } },
+      map.getLayer("up-line") ? "up-line" : undefined
+    );
+  }
+  if (map.getLayer("up-fill")) map.setLayoutProperty("up-fill", "visibility", "none");
 }
 
 function colorUpazilas(map, metric, ramp = SEQ, diverging = false) {
@@ -185,7 +206,7 @@ function colorUpazilas(map, metric, ramp = SEQ, diverging = false) {
       ...Object.entries(colors).flat(),
       "#dfe9ec",
     ]);
-    map.setPaintProperty("up-fill", "fill-opacity", 0.85);
+    map.setPaintProperty("up-fill", "fill-opacity", 0.92);
   }
   return { min, max, ramp, diverging };
 }
@@ -209,46 +230,35 @@ function kpi({ label, value, unit, foot, tone = "" }) {
 }
 
 function renderKPIs() {
-  const area = state.lulcArea?.area;
-  const ep = area ? Object.keys(area) : [];
-  const first = ep[0], last = ep[ep.length - 1];
-  let cropChg = null, orcChg = null, waterChg = null;
-  if (area && area[first] && area[last]) {
-    const f = area[first], l = area[last];
-    cropChg = f.cropland ? 100 * (l.cropland - f.cropland) / f.cropland : null;
-    orcChg = f.orchard ? 100 * (l.orchard - f.orchard) / f.orchard : null;
-    waterChg = f.water ? 100 * (l.water - f.water) / f.water : null;
-  }
-  const tr = state.climateSummary || {};
-  const pTrend = tr.trends?.p_annual;
-  const hTrend = tr.trends?.heat_days_35;
+  const area = state.lulcArea;
+  const sum = state.lulcSummary;
+  const latest = area && Object.keys(area.share).length ? Object.keys(area.share).slice(-1)[0] : null;
+  const share = latest && area.share[latest] ? area.share[latest] : null;
+  const mapped = latest && area.mapped_ha ? area.mapped_ha[latest] : null;
+  const aoi = sum ? sum.aoi_ha : null;
+  const acc = sum?.accuracy?.agreement_worldcover_2025;
 
   const cards = [
     kpi({
-      label: "Cropland change", unit: "%",
-      value: cropChg === null ? "–" : (cropChg > 0 ? "+" : "") + fmt(cropChg, 1),
-      foot: area ? `${fmt(area[first]?.cropland)} → ${fmt(area[last]?.cropland)} ha` : "awaiting classification",
-      tone: cropChg !== null ? (cropChg < 0 ? "down" : "up") : "",
+      label: "Area mapped (2024/25)", unit: "ha",
+      value: mapped ? fmt(mapped) : "–",
+      foot: aoi ? `${fmt(100 * mapped / aoi, 0)}% of the ${fmt(aoi)} ha study area` : "awaiting classification",
     }),
     kpi({
-      label: "Orchard / tree change", unit: "%",
-      value: orcChg === null ? "–" : (orcChg > 0 ? "+" : "") + fmt(orcChg, 1),
-      foot: area ? `${fmt(area[first]?.orchard)} → ${fmt(area[last]?.orchard)} ha` : "awaiting classification",
-      tone: orcChg !== null ? (orcChg > 0 ? "up" : "down") : "",
+      label: "Cropland share", unit: "%",
+      value: share ? fmt(share.cropland, 1) : "–",
+      foot: share ? `${fmt(share.cropland * mapped / 100)} ha · modelled` : "awaiting classification",
     }),
     kpi({
-      label: "Annual rainfall trend",
-      value: pTrend?.slope !== undefined && pTrend?.slope !== null ? fmt(pTrend.slope * 10, 1) : "–",
-      unit: "mm/decade",
-      foot: pTrend?.p !== undefined && pTrend?.p !== null ? `Mann–Kendall p = ${fmt(pTrend.p, 3)}` : "trend not significant",
-      tone: "down",
+      label: "Orchard / tree share", unit: "%",
+      value: share ? fmt(share.orchard, 1) : "–",
+      foot: share ? `${fmt(share.orchard * mapped / 100)} ha · includes homestead trees` : "awaiting classification",
+      tone: "up",
     }),
     kpi({
-      label: "Heat days trend",
-      value: hTrend?.slope !== undefined && hTrend?.slope !== null ? fmt(hTrend.slope * 10, 1) : "–",
-      unit: "days/decade",
-      foot: hTrend?.p !== undefined ? `p = ${fmt(hTrend.p, 3)}` : "",
-      tone: (hTrend?.slope || 0) > 0 ? "up" : "down",
+      label: "Model agreement", unit: "%",
+      value: acc !== undefined && acc !== null ? fmt(100 * acc, 1) : "–",
+      foot: "vs ESA WorldCover 2021 (held-out)",
     }),
   ];
   document.getElementById("kpis").innerHTML = cards.join("");
@@ -271,20 +281,20 @@ function renderOverview() {
 }
 
 function renderComposition() {
-  const area = state.lulcArea?.area;
-  if (!area) { document.getElementById("chart-composition").innerHTML = empty("Run the land-cover pipeline to populate this chart."); return; }
-  const epochs = Object.keys(area);
+  const share = state.lulcArea?.share;
+  if (!share) { document.getElementById("chart-composition").innerHTML = empty("Run the land-cover pipeline to populate this chart."); return; }
+  const epochs = Object.keys(share);
   const classes = ["cropland", "orchard", "wetland", "water", "built", "bare"];
   const traces = classes.map(c => ({
     type: "bar", name: CLASS_LABEL[c] || c,
-    x: epochs, y: epochs.map(e => area[e]?.[c] ?? 0),
+    x: epochs, y: epochs.map(e => share[e]?.[c] ?? 0),
     marker: { color: CLASS_COLORS[c] || "#999" },
-    hovertemplate: `%{x}: %{y:,.0f} ha<extra>${CLASS_LABEL[c] || c}</extra>`,
+    hovertemplate: `%{x}: %{y:.1f}% of mapped area<extra>${CLASS_LABEL[c] || c}</extra>`,
   }));
   Plotly.newPlot("chart-composition", traces, layout("", {
-    barmode: "stack", margin: { l: 52, r: 10, t: 8, b: 30 },
-    xaxis: axis(""), yaxis: axis("hectares"),
-    legend: { orientation: "h", y: -0.22, font: { size: 10 } },
+    barmode: "stack", margin: { l: 44, r: 10, t: 8, b: 30 },
+    xaxis: axis(""), yaxis: axis("% of mapped area", { range: [0, 100] }),
+    legend: { orientation: "h", y: -0.24, font: { size: 10 } },
     height: 230,
   }), PLOT_CFG);
 }
@@ -330,14 +340,20 @@ function renderInsights() {
     items.push(`Monsoon rainfall trend is <strong>${fmt(tr.p_monsoon.slope * 10, 1)} mm/decade</strong>,
       with p = ${fmt(tr.p_monsoon.p, 3)}.`);
   }
-  if (area) {
-    const eps = Object.keys(area);
-    const f = area[eps[0]], l = area[eps[eps.length - 1]];
-    if (f?.cropland && l?.cropland) {
-      items.push(`Modelled cropland changed by
-        <strong>${fmt(100 * (l.cropland - f.cropland) / f.cropland, 1)}%</strong>
-        between ${eps[0]} and ${eps[eps.length - 1]}.`);
+  const share = state.lulcArea?.share;
+  if (share) {
+    const eps = Object.keys(share);
+    const last = share[eps[eps.length - 1]];
+    if (last?.cropland !== undefined) {
+      items.push(`The 2024/25 composite maps <strong>${fmt(last.cropland, 1)}% cropland</strong>
+        and <strong>${fmt(last.orchard, 1)}% orchard / tree cover</strong>.
+        These are model shares, not cadastral areas.`);
     }
+    items.push(`<strong>Do not read the epoch-to-epoch land-cover change as real yet.</strong>
+      Coverage differs between epochs (27–89% of the study area) and the classifier
+      cannot reliably separate mango orchard from homestead trees in the 1980s–2000s
+      composites. The apparent orchard expansion is therefore partly an artefact and
+      is the first target for the reference-sample validation.`);
   }
   items.push(`Findings are <strong>associational</strong>; the dashboard does not identify
     causal effects of climate on land-use decisions.`);
@@ -350,21 +366,8 @@ function renderLand() {
   const epochs = area ? Object.keys(area) : [];
   if (!state.epoch && epochs.length) state.epoch = epochs[epochs.length - 1];
 
-  const map = state.maps["map-land"];
-  const build = () => {
-    if (state.bounds && !map.getSource("lulc")) {
-      map.addSource("lulc", {
-        type: "image",
-        url: DATA + `lulc/class_${state.epoch}.png`,
-        coordinates: imageCoords(state.bounds.bounds_wgs84),
-      });
-      map.addLayer({ id: "lulc-layer", type: "image", source: "lulc", paint: { "raster-opacity": 0.85 } },
-        "up-line");
-    }
-    map.setLayoutProperty("up-fill", "visibility", "none");
-    map.setPaintProperty("up-line", "line-color", "#ffffff");
-  };
-  if (map.loaded()) build(); else map.once("idle", build);
+  const img = document.getElementById("land-img");
+  if (img) img.src = DATA + `lulc/class_${state.epoch}.png`;
 
   document.getElementById("epoch-buttons").innerHTML = epochs.map(e =>
     `<button class="epoch-btn ${e === state.epoch ? "active" : ""}" data-epoch="${e}">${epochLabel(e)}</button>`
@@ -372,7 +375,8 @@ function renderLand() {
   document.querySelectorAll(".epoch-btn").forEach(b => b.onclick = () => {
     state.epoch = b.dataset.epoch;
     document.querySelectorAll(".epoch-btn").forEach(x => x.classList.toggle("active", x === b));
-    if (map.getSource("lulc")) map.getSource("lulc").updateImage({ url: DATA + `lulc/class_${state.epoch}.png` });
+    const img = document.getElementById("land-img");
+    if (img) img.src = DATA + `lulc/class_${state.epoch}.png`;
     document.getElementById("epoch-caption").textContent =
       `Epoch ${epochLabel(state.epoch)} · dry-season + monsoon median composite`;
   });
@@ -386,15 +390,14 @@ function renderLand() {
   const s = state.lulcSummary;
   const notice = document.getElementById("land-notice");
   if (s && s.aoi_ha) {
-    const cov = 100 * s.common_valid_ha / s.aoi_ha;
-    notice.innerHTML = `<strong>Provisional classification.</strong> Land-cover classes are produced by a
-      LightGBM model trained on ESA WorldCover 2021 and applied to multi-season Landsat
-      composites. All area and transition statistics are computed on the
-      <strong>common valid mask</strong> (${fmt(cov, 0)}% of the study area,
-      ${fmt(s.common_valid_ha)} ha): a pixel must be classified in every epoch, so
-      epoch-specific cloud gaps cannot masquerade as land-cover change. Historical
-      epochs have not been validated against field or visual-interpretation reference
-      points.`;
+    const cov = Object.entries(s.mapped_ha || {}).map(([e, v]) => `${epochLabel(e)}: ${fmt(100 * v / s.aoi_ha, 0)}%`);
+    notice.innerHTML = `<strong>Provisional classification — not yet a validated change product.</strong>
+      Classes come from a LightGBM model trained on ESA WorldCover 2021 and applied to
+      multi-season Landsat composites. Mapped coverage differs by epoch
+      (${cov.join(" · ")}), and the classifier cannot reliably separate mango orchard
+      from homestead trees in the 1980s–2000s composites. Composition shares are
+      therefore shown instead of absolute change, and the apparent orchard expansion
+      should be read as a hypothesis for field validation, not as an established trend.`;
   }
   renderLandArea();
   renderTransitions();
@@ -409,23 +412,26 @@ function epochLabel(e) {
 
 function imageCoords(b) {
   // b = [minx, miny, maxx, maxy] in WGS84
-  return [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+  // MapLibre expects top-left, top-right, bottom-right, bottom-left
+  return [[b[0], b[3]], [b[2], b[3]], [b[2], b[1]], [b[0], b[1]]];
 }
 
 function renderLandArea() {
-  const area = state.lulcArea?.area;
-  if (!area) { document.getElementById("chart-land-area").innerHTML = empty("No land-cover output yet."); return; }
-  const epochs = Object.keys(area);
+  const share = state.lulcArea?.share;
+  if (!share) { document.getElementById("chart-land-area").innerHTML = empty("No land-cover output yet."); return; }
+  const epochs = Object.keys(share);
   const classes = ["cropland", "orchard", "wetland", "water", "built", "bare"];
   const traces = classes.map(c => ({
     type: "bar", name: CLASS_LABEL[c] || c, x: epochs,
-    y: epochs.map(e => area[e]?.[c] ?? 0),
+    y: epochs.map(e => share[e]?.[c] ?? 0),
+    customdata: epochs.map(e => state.lulcArea.area?.[e]?.[c] ?? null),
     marker: { color: CLASS_COLORS[c] },
-    hovertemplate: `%{x}: %{y:,.0f} ha<extra>${CLASS_LABEL[c]}</extra>`,
+    hovertemplate: `%{x}: %{y:.1f}% (%{customdata:,.0f} ha)<extra>${CLASS_LABEL[c]}</extra>`,
   }));
   Plotly.newPlot("chart-land-area", traces, layout("", {
-    barmode: "stack", height: 230, margin: { l: 52, r: 10, t: 6, b: 30 },
-    xaxis: axis(""), yaxis: axis("ha"), legend: { orientation: "h", y: -0.25, font: { size: 9.5 } },
+    barmode: "stack", height: 230, margin: { l: 44, r: 10, t: 6, b: 30 },
+    xaxis: axis(""), yaxis: axis("% of mapped area", { range: [0, 100] }),
+    legend: { orientation: "h", y: -0.28, font: { size: 9.5 } },
   }), PLOT_CFG);
 }
 
@@ -459,7 +465,7 @@ function renderRank() {
   Plotly.newPlot("chart-rank", [{
     type: "bar", orientation: "h", x: show.map(d => d.v), y: show.map(d => d.name),
     marker: { color: show.map(d => rampColor((d.v - arr[arr.length - 1].v) / ((arr[0].v - arr[arr.length - 1].v) || 1), SEQ)) },
-    hovertemplate: "%{y}: %{x:,.1f}<extra></extra>",
+    hovertemplate: "%{y}: %{x:,.0f} ha<extra></extra>",
   }], layout("", {
     height: 320, margin: { l: 130, r: 12, t: 6, b: 30 },
     xaxis: axis(""), yaxis: axis("", { automargin: true }),
@@ -613,17 +619,16 @@ function initUpazila() {
   sel.onchange = () => selectUpazila(sel.value, false);
   if (names.length) selectUpazila(names[0], false);
 
-  const cols = ["upazila", "district", "p_annual", "heat_days_35", "cdd_monsoon", "c1", "c2"];
   const head = `<thead><tr><th>Upazila</th><th>District</th><th class="num">Rain (mm)</th>
-    <th class="num">Heat d</th><th class="num">Dry spell</th><th class="num">Cropland ha</th>
-    <th class="num">Orchard ha</th></tr></thead>`;
+    <th class="num">Heat days</th><th class="num">Dry spell</th>
+    <th class="num">Rain trend (mm/dec)</th></tr></thead>`;
   const rows = (state.joined?.features || []).map(f => f.properties)
     .sort((a, b) => (a.district || "").localeCompare(b.district || "") || a.upazila.localeCompare(b.upazila))
     .map(p => `<tr data-up="${p.upazila}">
       <td>${p.upazila}</td><td>${p.district || "–"}</td>
       <td class="num">${fmt(p.p_annual)}</td><td class="num">${fmt(p.heat_days_35, 0)}</td>
-      <td class="num">${fmt(p.cdd_monsoon, 0)}</td><td class="num">${fmt(p.c1)}</td>
-      <td class="num">${fmt(p.c2)}</td></tr>`).join("");
+      <td class="num">${fmt(p.cdd_monsoon, 0)}</td>
+      <td class="num">${p.p_annual_slope === undefined ? "–" : fmt(p.p_annual_slope * 10, 1)}</td></tr>`).join("");
   document.getElementById("upazila-table").innerHTML = head + `<tbody>${rows}</tbody>`;
   document.querySelectorAll("#upazila-table tbody tr").forEach(tr => {
     tr.onclick = () => { selectUpazila(tr.dataset.up); document.getElementById("upazila-select").value = tr.dataset.up; };
@@ -653,14 +658,14 @@ function selectUpazila(name, fly = true) {
       <div class="pstat"><span>p</span><b>${fmt(p.heat_days_35_p, 3)}</b></div>
     </div>
     <div class="pcard">
-      <h3>Land cover (2024/25)</h3>
-      <div class="pstat"><span>Cropland</span><b>${fmt(p.c1)} ha</b></div>
-      <div class="pstat"><span>Orchard / tree</span><b>${fmt(p.c2)} ha</b></div>
-      <div class="pstat"><span>Water</span><b>${fmt(p.c4)} ha</b></div>
-      <div class="pstat"><span>Cropland change</span><b>${p.crop_change_pct === undefined ? "–" : fmt(p.crop_change_pct, 1) + "%"}</b></div>
+      <h3>Water stress</h3>
+      <div class="pstat"><span>Mean SPI-12 (2015–25)</span><b>${fmt(p.spi12, 2)}</b></div>
+      <div class="pstat"><span>Onset day of year</span><b>${fmt(p.onset_doy, 0)}</b></div>
+      <div class="pstat"><span>Dry-spell trend</span><b>${p.cdd_monsoon_slope === undefined ? "–" : fmt(p.cdd_monsoon_slope * 10, 1) + " d/dec"}</b></div>
+      <div class="pstat"><span>p</span><b>${fmt(p.cdd_monsoon_p, 3)}</b></div>
     </div>
-    <p class="profile-note">Land-cover values come from the provisional WorldCover-trained
-      model; treat them as a modelled signal.</p>`;
+    <p class="profile-note">Climate indicators are aggregated from 0.05–0.1° grids to the
+      upazila. Land-cover estimates are shown on the Land change tab and are provisional.</p>`;
 
   const map = state.maps["map-overview"];
   if (map && fly) map.flyTo({ center: [centroidLon(f), centroidLat(f)], zoom: 10, duration: 700 });
@@ -676,20 +681,16 @@ function selectUpazila(name, fly = true) {
       xaxis: axis(""), yaxis: axis("mm"), legend: { orientation: "h", y: -0.2, font: { size: 10 } } }), PLOT_CFG);
   }
 
-  if (state.lulc?.features) {
-    const eps = Object.keys(state.lulcArea?.area || {});
-    const series = eps.map(e => {
-      const feat = state.lulc.features.find(x => x.properties.upazila === name);
-      return feat ? (feat.properties["f" + e] ?? null) : null;
-    });
-    // per-epoch values are stored as c1..c6 only for latest/first; show latest composition instead
-    const vals = ["c1", "c2", "c4"].map(k => p[k] ?? 0);
-    Plotly.newPlot("chart-up-land", [{
-      type: "bar", x: ["Cropland", "Orchard", "Water"], y: vals,
-      marker: { color: ["#E8C547", "#2E7D32", "#1E88E5"] },
-      hovertemplate: "%{x}: %{y:,.0f} ha<extra></extra>",
-    }], layout("", { height: 290, margin: { l: 50, r: 10, t: 6, b: 30 },
-      xaxis: axis(""), yaxis: axis("ha") }), PLOT_CFG);
+  if (ua) {
+    Plotly.newPlot("chart-up-land", [
+      { type: "bar", name: "Heat days ≥35 °C", x: ua.map(d => d.year), y: ua.map(d => d.heat_days_35),
+        marker: { color: "#e0a26b" } },
+      { type: "scatter", mode: "lines", name: "Longest dry spell", x: ua.map(d => d.year),
+        y: ua.map(d => d.cdd_monsoon), yaxis: "y2", line: { color: "#c9622f", width: 1.6, dash: "dot" } },
+    ], layout("", { height: 290, margin: { l: 50, r: 44, t: 6, b: 30 },
+      xaxis: axis(""), yaxis: axis("heat days"),
+      yaxis2: { overlaying: "y", side: "right", showgrid: false, title: { text: "dry days", font: { size: 10 } }, tickfont: { size: 10 } },
+      legend: { orientation: "h", y: -0.22, font: { size: 10 } } }), PLOT_CFG);
   }
 }
 
@@ -765,7 +766,8 @@ async function main() {
   state.lulcSummary = await getJSON(DATA + "lulc_summary.json");
 
   initMap("map-overview", { zoom: 7.7 });
-  initMap("map-land", { zoom: 7.7 });
+  // map-land is created lazily when its tab is first opened (MapLibre needs a
+  // visible container to render and apply layer updates reliably)
   initTabs();
 
   document.getElementById("overview-metric").onchange = e => {

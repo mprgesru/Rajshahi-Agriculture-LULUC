@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this dashboard or pipeline, cite it as below."
+title: "Greater Rajshahi Agricultural Land Transformation Observatory"
+abstract: >-
+  A reproducible, secondary-data pipeline and dashboard tracking agricultural
+  land-cover change, climate variability and water stress across Rajshahi,
+  Chapai Nawabganj and Naogaon districts, Bangladesh.
+authors:
+  - name: "Greater Rajshahi Agricultural Land Transformation Observatory"
+version: 0.1.0
+date-released: 2026-12-02
+license: MIT
+references:
+  - type: article
+    title: "The climate hazards infrared precipitation with stations — a new environmental record for monitoring extremes"
+    authors: ["Funk, C.", "et al."]
+    journal: "Scientific Data"
+    volume: 2
+    year: 2015
+    doi: "10.1038/sdata.2015.66"
+  - type: article
+    title: "ERA5-Land: a state-of-the-art global reanalysis dataset for land applications"
+    authors: ["Muñoz-Sabater, J.", "et al."]
+    journal: "Earth System Science Data"
+    volume: 13
+    year: 2021
+    doi: "10.5194/essd-13-4349-2021"
