@@ -22,6 +22,8 @@ const state = {
 };
 
 /* ------------------------------------------------------------------ utils */
+const imgSrc = (p) => (window.__IMG__ && window.__IMG__[p]) || p;
+
 const fmt = (v, d = 0) =>
   v === null || v === undefined || Number.isNaN(v) ? "–" :
   Number(v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -367,7 +369,7 @@ function renderLand() {
   if (!state.epoch && epochs.length) state.epoch = epochs[epochs.length - 1];
 
   const img = document.getElementById("land-img");
-  if (img) img.src = DATA + `lulc/class_${state.epoch}.png`;
+  if (img) img.src = imgSrc(DATA + `lulc/class_${state.epoch}.png`);
 
   document.getElementById("epoch-buttons").innerHTML = epochs.map(e =>
     `<button class="epoch-btn ${e === state.epoch ? "active" : ""}" data-epoch="${e}">${epochLabel(e)}</button>`
@@ -376,7 +378,7 @@ function renderLand() {
     state.epoch = b.dataset.epoch;
     document.querySelectorAll(".epoch-btn").forEach(x => x.classList.toggle("active", x === b));
     const img = document.getElementById("land-img");
-    if (img) img.src = DATA + `lulc/class_${state.epoch}.png`;
+    if (img) img.src = imgSrc(DATA + `lulc/class_${state.epoch}.png`);
     document.getElementById("epoch-caption").textContent =
       `Epoch ${epochLabel(state.epoch)} · dry-season + monsoon median composite`;
   });
