@@ -17,8 +17,8 @@ window.state = null;
 const state = {
   upazilas: null, climate: null, lulc: null,
   monthly: null, annual: null, lulcArea: null, transitions: null, bounds: null,
-  upazilaAnnual: null,
-  maps: {}, selected: null, epoch: null, spi: "spi3", metric: "c1",
+  upazilaAnnual: null, changeYear: null, changeSummary: null, upazilaChange: null,
+  maps: {}, selected: null, epoch: null, spi: "spi3", metric: "c1", timingMap: "year",
 };
 
 /* ------------------------------------------------------------------ utils */
@@ -76,9 +76,16 @@ async function load() {
     getJSON(DATA + "lulc/bounds.json"),
     getJSON(DATA + "series/upazila_annual.json"),
   ]);
+  const [chgSeries, chgBounds, chgSum, upChg] = await Promise.all([
+    getJSON(DATA + "series/change_year.json"),
+    getJSON(DATA + "annual/bounds.json"),
+    getJSON(DATA + "annual_summary.json"),
+    getJSON(DATA + "layers/upazila_change.geojson"),
+  ]);
   Object.assign(state, {
     upazilas: up, climate: clim, lulc, monthly, annual,
     lulcArea: area, transitions: trans, bounds, upazilaAnnual: ua,
+    changeSeries: chgSeries, annualBounds: chgBounds, changeSummary: chgSum, upazilaChange: upChg,
   });
 }
 
@@ -351,8 +358,11 @@ function renderInsights() {
         and <strong>${fmt(last.orchard, 1)}% orchard / tree cover</strong>.
         These are model shares, not cadastral areas.`);
     }
+    const covs = Object.values(state.lulcSummary?.mapped_ha || {})
+      .map(v => 100 * v / (state.lulcSummary?.aoi_ha || 1));
+    const covTxt = covs.length ? `${Math.round(Math.min(...covs))}–${Math.round(Math.max(...covs))}%` : "uneven";
     items.push(`<strong>Do not read the epoch-to-epoch land-cover change as real yet.</strong>
-      Coverage differs between epochs (27–89% of the study area) and the classifier
+      Coverage still differs between epochs (${covTxt} of the study area) and the classifier
       cannot reliably separate mango orchard from homestead trees in the 1980s–2000s
       composites. The apparent orchard expansion is therefore partly an artefact and
       is the first target for the reference-sample validation.`);
@@ -485,13 +495,30 @@ function renderMatrix() {
     const r = sub.find(x => x.from_name === f && x.to_name === g);
     return r ? r.area_ha : 0;
   }));
+  // Log colour scale: transitions span five orders of magnitude, so a linear
+  // ramp hides everything except the dominant cell.
+  const z = mat.map(row => row.map(v => Math.log10(v + 1)));
   Plotly.newPlot("chart-matrix", [{
-    type: "heatmap", z: mat, x: froms.map(f => CLASS_LABEL[f]), y: froms.map(f => CLASS_LABEL[f]),
-    colorscale: [[0, "#f6fafa"], [1, "#12505f"]],
-    hovertemplate: "%{y} → %{x}: %{z:,.0f} ha<extra></extra>",
-    showscale: false,
-  }], layout("", { height: 320, margin: { l: 110, r: 10, t: 6, b: 90 },
-    xaxis: axis("", { tickangle: -35 }), yaxis: axis("", { autorange: "reversed" }) }), PLOT_CFG);
+    type: "heatmap", z,
+    x: froms.map(f => CLASS_LABEL[f]), y: froms.map(f => CLASS_LABEL[f]),
+    customdata: mat,
+    colorscale: [
+      [0, "#f4f9fa"], [0.15, "#cfe6ea"], [0.35, "#8fc0cb"],
+      [0.6, "#3f93a4"], [0.8, "#1d6a7a"], [1, "#0b3d47"],
+    ],
+    zmin: 0, zmax: Math.max(1, ...z.flat()),
+    hovertemplate: "%{y} → %{x}: %{customdata:,.0f} ha<extra></extra>",
+    colorbar: {
+      title: { text: "hectares", font: { size: 10 } }, thickness: 10, len: 0.75,
+      tickvals: [0, 1, 2, 3, 4, 5],
+      ticktext: ["0", "10", "100", "1k", "10k", "100k"],
+      tickfont: { size: 9.5 },
+    },
+  }], layout("", {
+    height: 340, margin: { l: 110, r: 10, t: 6, b: 90 },
+    xaxis: axis("", { tickangle: -35 }),
+    yaxis: axis("", { autorange: "reversed" }),
+  }), PLOT_CFG);
 }
 
 /* ----------------------------------------------------------------- climate */
@@ -611,6 +638,98 @@ function renderStress() {
     height: 300, margin: { l: 48, r: 10, t: 6, b: 90 },
     xaxis: axis("", { tickangle: -45, tickfont: { size: 9.5 } }), yaxis: axis(""),
   }), PLOT_CFG);
+}
+
+/* ------------------------------------------------------------------ timing */
+const CHANGE_COLORS = {1: "#2E7D32", 2: "#C9622F", 3: "#1E88E5", 4: "#B23A48"};
+const CHANGE_NAMES = {1: "Vegetation gain", 2: "Vegetation loss", 3: "Water gain", 4: "Built-up gain"};
+
+function renderTiming() {
+  const sum = state.changeSummary;
+  const series = state.changeSeries?.annual;
+  const el = document.getElementById("timing-kpis");
+  if (!sum) { el.innerHTML = ""; return; }
+
+  el.innerHTML = [
+    kpi({ label: "Area with detectable change", value: fmt(sum.area_changed_ha), unit: "ha",
+      foot: `${fmt(sum.share_changed_pct, 1)}% of the study area` }),
+    kpi({ label: "Median change year", value: sum.median_change_year ?? "–",
+      foot: `${sum.years?.[0]}–${sum.years?.[1]} detection window` }),
+    kpi({ label: "Water gain", value: fmt(sum.by_type_ha?.["Water gain"]), unit: "ha",
+      foot: "pond / waterbody expansion" }),
+    kpi({ label: "Vegetation gain", value: fmt(sum.by_type_ha?.["Vegetation gain"]), unit: "ha",
+      foot: "crop to orchard / perennial" }),
+  ].join("");
+
+  const img = document.getElementById("timing-img");
+  if (img) img.src = imgSrc(DATA + `annual/${state.timingMap === "year" ? "change_year" : "change_type"}.png`);
+
+  const legend = document.getElementById("timing-legend");
+  legend.innerHTML = state.timingMap === "year"
+    ? `<span>1988</span><span class="ramp" style="width:220px;background:linear-gradient(90deg,#0f5096,#7dc869,#eb503c)"></span><span>2025</span>`
+    : Object.entries(CHANGE_NAMES).map(([k, v]) =>
+        `<span class="chip"><span class="swatch" style="background:${CHANGE_COLORS[k]}"></span>${v}</span>`).join("");
+
+  if (series) {
+    const years = [...new Set(series.map(d => d.year))].sort();
+    const traces = [1, 2, 3, 4].map(k => ({
+      type: "bar", name: CHANGE_NAMES[k], x: years,
+      y: years.map(y => series.find(d => d.year === y && d.type === k)?.area_ha || 0),
+      marker: { color: CHANGE_COLORS[k] },
+      hovertemplate: `%{x}: %{y:,.0f} ha<extra>${CHANGE_NAMES[k]}</extra>`,
+    }));
+    Plotly.newPlot("chart-change-year", traces, layout("", {
+      barmode: "stack", height: 300, margin: { l: 52, r: 10, t: 6, b: 30 },
+      xaxis: axis(""), yaxis: axis("hectares"),
+      legend: { orientation: "h", y: -0.24, font: { size: 10 } },
+    }), PLOT_CFG);
+
+    const tot = series.reduce((s, d) => s + d.area_ha, 0) || 1;
+    let run = 0;
+    const cum = years.map(y => {
+      run += series.filter(d => d.year === y).reduce((s, d) => s + d.area_ha, 0);
+      return run;
+    });
+    const pct = cum.map(v => 100 * v / (sum.area_changed_ha || tot));
+    Plotly.newPlot("chart-cumulative", [{
+      type: "scatter", mode: "lines", x: years, y: pct,
+      line: { color: "#12505f", width: 2.4 }, fill: "tozeroy",
+      fillcolor: "rgba(29,122,140,0.12)",
+      hovertemplate: "%{x}: %{y:.1f}% of changed area<extra></extra>",
+    }], layout("", { height: 230, margin: { l: 48, r: 10, t: 6, b: 30 },
+      xaxis: axis(""), yaxis: axis("% of changed area") }), PLOT_CFG);
+  }
+
+  const up = state.upazilaChange?.features || [];
+  if (up.length) {
+    const arr = up.map(f => ({ name: f.properties.upazila, v: f.properties.share_changed }))
+      .filter(d => Number.isFinite(d.v)).sort((a, b) => b.v - a.v).slice(0, 14).reverse();
+    Plotly.newPlot("chart-change-rank", [{
+      type: "bar", orientation: "h", x: arr.map(d => d.v), y: arr.map(d => d.name),
+      marker: { color: arr.map(d => rampColor(d.v / Math.max(...arr.map(x => x.v), 1), SEQ)) },
+      hovertemplate: "%{y}: %{x:.1f}% changed<extra></extra>",
+    }], layout("", { height: 320, margin: { l: 130, r: 12, t: 6, b: 30 },
+      xaxis: axis("% of upazila"), yaxis: axis("", { automargin: true }) }), PLOT_CFG);
+
+    const types = [1, 2, 3, 4].map(k => {
+      const key = { 1: "veg_gain_ha", 2: "veg_loss_ha", 3: "water_gain_ha", 4: "built_gain_ha" }[k];
+      const v = key ? up.reduce((s, f) => s + (f.properties[key] || 0), 0) : 0;
+      return { k, v };
+    });
+    Plotly.newPlot("chart-change-type", [{
+      type: "pie", hole: 0.55,
+      labels: types.map(t => CHANGE_NAMES[t.k]), values: types.map(t => t.v),
+      marker: { colors: types.map(t => CHANGE_COLORS[t.k]) },
+      textinfo: "percent", hovertemplate: "%{label}: %{value:,.0f} ha<extra></extra>",
+    }], layout("", { height: 320, margin: { l: 10, r: 10, t: 10, b: 10 },
+      legend: { orientation: "h", y: -0.1, font: { size: 10 } } }), PLOT_CFG);
+  }
+
+  document.querySelectorAll("#timing-map-toggle .seg-btn").forEach(b => b.onclick = () => {
+    state.timingMap = b.dataset.map;
+    document.querySelectorAll("#timing-map-toggle .seg-btn").forEach(x => x.classList.toggle("active", x === b));
+    renderTiming();
+  });
 }
 
 /* ----------------------------------------------------------------- upazila */
@@ -783,6 +902,7 @@ async function main() {
   renderOverview();
   renderLand();
   renderClimate();
+  renderTiming();
   initUpazila();
 
   document.getElementById("dl-upazila")?.addEventListener("click", () => {

@@ -22,19 +22,19 @@ is not itself a reporting unit.
 - **Seasons:** dry (1 Jan – 30 Apr) and monsoon (1 Sep – 31 Oct). These bracket the
   boro and aman seasons and maximise the contrast between irrigated annual cropland
   and permanent water.
-- **Scene selection:** cloud cover < 50 %, up to three scenes per calendar month,
-  4–8 scenes per epoch-season (8 for 1987/88 and 2024/25, 4–6 elsewhere), chosen by
-  lowest cloud cover and restricted to scenes whose footprint contains the study-area
-  centre. This prevents a very clear scene from an adjacent path being selected when
+- **Scene selection:** cloud cover < 70 %, up to four scenes per calendar month and
+  up to 12–16 per epoch-season, chosen by lowest cloud cover and restricted to scenes
+  whose footprint contains the study-area centre. This prevents a very clear scene from an adjacent path being selected when
   it covers only a corner of the AOI.
 - **Cloud mask:** QA_PIXEL bits 1–4 (dilated cloud, cirrus, cloud, cloud shadow) plus
   the fill bit. Masked pixels are excluded from the median.
 - **Indices:** NDVI, NDWI (McFeeters), MNDWI, NDBI, BSI, GCVI. Reflectance is scaled
   as `DN × 2.75e-5 − 0.2`.
-- **Compositing:** per-pixel median over the selected scenes, computed in 3 × 3 or
-  4 × 4 tiles to keep peak memory below ~800 MB. A valid-fraction band records the
-  share of scenes contributing to each pixel. A pixel is analysed only where at least
-  half of the selected scenes are cloud-free in both seasons.
+- **Compositing:** per-pixel median over the selected scenes, computed in 3 × 3 tiles
+  to keep peak memory below ~1 GB. The seventh band stores the **number** of clear
+  observations. A pixel is classified only where at least **two** scenes are
+  cloud-free in both seasons, which fills the full study area without accepting
+  single, potentially hazy observations.
 
 ## 3. Classification
 
@@ -48,11 +48,10 @@ The classification is **provisional** and is labelled as such everywhere.
 - **Agreement:** measured against WorldCover on held-out pixels (68.1 % in the current
   run). This is *cross-product agreement*, not accuracy against ground truth, because
   WorldCover is also the label source.
-- **Coverage:** mapped area differs by epoch — 39 % (1987/88), 47 % (1994/95),
-  39 % (2004/05), 27 % (2014/15), 89 % (2024/25). Cloud gaps do not overlap between
-  epochs, so a single common mask would have discarded most of the study area.
-  Transitions therefore use each epoch pair's valid overlap, and areas use each
-  epoch's own valid pixels. Composition is reported as a share of mapped area.
+- **Coverage:** with the dense stacks, 1987/88 dry-season coverage reaches 100 % of
+  pixels with at least two clear observations. Coverage still differs slightly by
+  epoch; transitions use each epoch pair's valid overlap, and composition is reported
+  as a share of mapped area.
 - **Post-processing:** none beyond the model output. No temporal smoothing, no minimum
   mapping unit, no manual edits.
 - **Baseline for change:** 1994/95, the first epoch with at least 40 % coverage.
@@ -96,6 +95,29 @@ Climate grids (0.05°–0.1°) are aggregated to upazilas; 30 m land cover is ag
 upazilas and to the 1 km grid. The mismatch between a ~5 km rainfall cell and a 30 m
 pixel is explicit: no pixel-level climate attribution is made, and the dashboard
 reports climate at upazila level only.
+
+## 5b. Annual change detection (1988–2023)
+
+A second product answers *when* change happened, rather than *what* each pixel was.
+
+- One dry-season composite per year at **60 m** (Jan–Apr, up to eight scenes, median
+  of NDVI, NDWI, MNDWI and NDBI, plus a clear-observation count). The series stops at
+  2023 because the 2024–25 composites show a sensor/processing step that would be
+  misattributed to a break year.
+- Per pixel with at least 20 valid years, the NDVI series is smoothed with a 3-year
+  median and every candidate break from 1993 to 2023 is tested with at least five
+  years on each side.
+- The break with the largest absolute change in mean NDVI is retained if
+  |ΔNDVI| ≥ 0.12, after removing each year's regional median (sensor-step
+  normalisation). Type is assigned from concurrent changes: MNDWI gain > 0.06 →
+  water gain; NDBI gain > 0.05 → built-up gain; otherwise positive ΔNDVI →
+  vegetation gain, negative → vegetation loss.
+- Outputs: change year (1988–2025), change type, magnitude, annual converted area by
+  type, and per-upazila share changed.
+
+This is a single-break detector, so a pixel that changes twice is dated at its
+dominant break. It is a screening product for targeting validation and for policy
+narrative, not a substitute for the reference sample.
 
 ## 6. What the design cannot do
 

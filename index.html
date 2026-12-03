@@ -25,6 +25,7 @@
 <nav class="tabs" id="tabs">
   <button class="tab active" data-view="overview">Overview</button>
   <button class="tab" data-view="land">Land change</button>
+  <button class="tab" data-view="timing">Change timing</button>
   <button class="tab" data-view="climate">Climate &amp; water</button>
   <button class="tab" data-view="upazila">Upazila profiles</button>
   <button class="tab" data-view="methods">Methods &amp; data</button>
@@ -109,6 +110,8 @@
       <div class="card">
         <div class="card-head"><h2>Transition matrix</h2><span class="hint">1988 → 2025</span></div>
         <div id="chart-matrix" class="chart"></div>
+        <p class="caption">Colour is log-scaled so small transitions remain visible;
+          hover any cell for hectares.</p>
       </div>
     </div>
 
@@ -118,6 +121,54 @@
       composites. Historical epochs have not yet been validated against field or
       visual-interpretation reference points, so area change should be read as a
       modelled signal with uncertainty, not as a cadastral measurement.
+    </div>
+  </section>
+
+
+  <!-- ---------------------------------------------------------- TIMING -->
+  <section class="view" id="view-timing">
+    <div class="kpis" id="timing-kpis"></div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2>When did the change happen?</h2>
+          <div class="seg" id="timing-map-toggle">
+            <button class="seg-btn active" data-map="year">Change year</button>
+            <button class="seg-btn" data-map="type">Change type</button>
+          </div>
+        </div>
+        <img id="timing-img" class="land-img" alt="Detected change year, 1988-2025" />
+        <div class="legend" id="timing-legend"></div>
+        <p class="caption">First sustained break in the annual NDVI trajectory
+          (1988–2023, 60 m), after removing each year's regional median. Grey = no
+          detectable change or insufficient clear years. <strong>Caveats:</strong>
+          linear features along Landsat path boundaries are compositing artefacts, and
+          the final candidate years absorb late-series shifts. Treat the timing as a
+          screening signal, not a validated transition date.</p>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>Area converted each year</h2><span class="hint">ha</span></div>
+          <div id="chart-change-year" class="chart"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Cumulative conversion</h2><span class="hint">share of study area</span></div>
+          <div id="chart-cumulative" class="chart short"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2 equal">
+      <div class="card">
+        <div class="card-head"><h2>Upazila share with detectable change</h2></div>
+        <div id="chart-change-rank" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>What kind of change</h2></div>
+        <div id="chart-change-type" class="chart"></div>
+      </div>
     </div>
   </section>
 

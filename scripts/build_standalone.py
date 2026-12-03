@@ -29,6 +29,9 @@ JSON_FILES = [
     "data/dashboard/lulc/bounds.json",
     "data/dashboard/climate_summary.json",
     "data/dashboard/lulc_summary.json",
+    "data/dashboard/annual_summary.json",
+    "data/dashboard/series/change_year.json",
+    "data/dashboard/layers/upazila_change.geojson",
 ]
 
 
@@ -46,7 +49,8 @@ def main() -> None:
             print(f"  missing (skipped): {rel}")
 
     images = {}
-    for p in sorted((ROOT / "data/dashboard/lulc").glob("*.png")):
+    for p in sorted(list((ROOT / "data/dashboard/lulc").glob("*.png"))
+                    + list((ROOT / "data/dashboard/annual").glob("*.png"))):
         rel = str(p.relative_to(ROOT))
         images[rel] = "data:image/png;base64," + base64.b64encode(p.read_bytes()).decode()
 

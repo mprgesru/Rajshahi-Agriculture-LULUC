@@ -67,7 +67,7 @@ COLORS = {
 }
 
 
-def _select_items(cat, bbox, start, end, max_scenes=4, cloud=50):
+def _select_items(cat, bbox, start, end, max_scenes=12, cloud=70):
     items = list(
         cat.search(
             collections=["landsat-c2-l2"], bbox=bbox, datetime=f"{start}/{end}",
@@ -94,7 +94,7 @@ def _select_items(cat, bbox, start, end, max_scenes=4, cloud=50):
         }
     )
     keep = (
-        df.sort_values("cloud").groupby("month").head(3).sort_values("cloud").head(max_scenes)["i"].tolist()
+        df.sort_values("cloud").groupby("month").head(4).sort_values("cloud").head(max_scenes)["i"].tolist()
     )
     return [items[i] for i in keep]
 
@@ -152,7 +152,7 @@ def build_composite(epoch: dict, season: str, bbox, bounds_utm, cat, tiles=4) ->
             ds = odc_load(items, tb)
             idx = _indices(ds)
             med = idx.median("time", skipna=True).compute()
-            vf = idx["valid"].mean("time").compute()
+            vf = idx["valid"].sum("time").compute()  # number of clear observations
             block = np.stack(
                 [med[b].values for b in ("ndvi", "ndwi", "mndwi", "ndbi", "bsi", "gcvi")]
                 + [vf.values]
@@ -172,7 +172,7 @@ def build_composite(epoch: dict, season: str, bbox, bounds_utm, cat, tiles=4) ->
         tiled=True, blockxsize=512, blockysize=512, compress="deflate", predictor=3,
     ) as dst:
         dst.write(out)
-        for i, name in enumerate(["ndvi", "ndwi", "mndwi", "ndbi", "bsi", "gcvi", "valid_fraction"], 1):
+        for i, name in enumerate(["ndvi", "ndwi", "mndwi", "ndbi", "bsi", "gcvi", "valid_count"], 1):
             dst.set_band_description(i, name)
     print(f"  composite {epoch['id']} {season}: {len(items)} scenes")
     return dest
@@ -185,7 +185,7 @@ def odc_load(items, bounds_utm):
     return odc.stac.load(
         items, bands=BANDS, crs="EPSG:32645", resolution=30,
         x=(x0, x1), y=(y0, y1),
-        chunks={"x": 1024, "y": 1024}, groupby="solar_day", resampling="nearest",
+        chunks={"x": 768, "y": 768}, groupby="solar_day", resampling="nearest",
     )
 
 
@@ -256,7 +256,7 @@ def classify(bounds_utm, shape) -> dict:
     with rasterio.open(mon25) as d1:
         v2 = d1.read(7, out_shape=small)
     idx_bands = list(range(12))
-    valid = (v1 > 0.5) & (v2 > 0.5) & np.all(X_small > -100, axis=0)
+    valid = (v1 >= 2) & (v2 >= 2) & np.all(X_small > -100, axis=0)
 
     # worldcover sampled at the same coarse grid
     wc_full = worldcover_labels(bounds_utm, shape)
@@ -305,7 +305,7 @@ def classify(bounds_utm, shape) -> dict:
                     vd = d0.read(7, window=win)
                 with rasterio.open(pmon) as d1:
                     vm = d1.read(7, window=win)
-                ok = (vd > 0.5) & (vm > 0.5) & np.all(Xb > -100, axis=0)
+                ok = (vd >= 2) & (vm >= 2) & np.all(Xb > -100, axis=0)
                 pred = np.zeros((h, nx), dtype="uint8")
                 flat = pred.reshape(-1)
                 j = np.flatnonzero(ok)
