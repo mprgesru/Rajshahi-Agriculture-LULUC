@@ -1,5 +1,5 @@
 /* Chart layer: Plotly for analytical charts, D3 for bespoke visuals. */
-import { t, fmt } from "./i18n.js?v=10";
+import { t, fmt } from "./i18n.js?v=11";
 
 export const CLASS_COLORS = {
   cropland: "#E8C547", orchard: "#2E7D32", built: "#B23A48",
@@ -158,7 +158,7 @@ export function plotRainfall(annual) {
       line: { color: "#0f2430", width: 1, dash: "dot" } }] }), CFG);
 }
 
-export function plotDistrictComposition(features) {
+export function plotDistrictComposition(features, onSelect) {
   const districts = [...new Set(features.map(f => f.properties.district))].sort();
   const classes = ["cropland", "orchard", "wetland", "water", "built", "bare"];
   const totals = {}, shares = {};
@@ -171,12 +171,18 @@ export function plotDistrictComposition(features) {
   });
   const traces = classes.map(c => ({
     type: "bar", name: cls(c), x: districts.map(d => t(`district.${d}`)), y: districts.map(d => shares[d][c]),
-    marker: { color: CLASS_COLORS[c] }, hovertemplate: `%{x}: %{y:.1f}%<extra>${cls(c)}</extra>`,
+    marker: { color: CLASS_COLORS[c] }, customdata: districts,
+    hovertemplate: `%{x}: %{y:.1f}%<extra>${cls(c)}</extra>`,
   }));
   Plotly.newPlot("dist-comp", traces, baseLayout({ barmode: "stack", height: 260,
     margin: { l: 44, r: 10, t: 6, b: 74 },
     xaxis: ax("", { tickfont: { size: 9.5 } }), yaxis: ax("", { range: [0, 100] }),
     legend: { orientation: "h", y: -0.42, font: { size: 9 } } }), CFG);
+  const elm = el("dist-comp");
+  elm.on("plotly_click", d => {
+    const name = d.points?.[0]?.customdata;
+    if (name && onSelect) onSelect(name);
+  });
 }
 
 export function driverScatter(target, rows, xKey, yKey, xTitle, yTitle, onSelect) {

@@ -1,12 +1,12 @@
 /* Boot, navigation, language and detail-level controls. */
-import { loadAll } from "./data.js?v=10";
-import { state, set, subscribe } from "./state.js?v=10";
-import { setLang, applyI18n, t } from "./i18n.js?v=10";
-import { initMap } from "./maps.js?v=10";
+import { loadAll } from "./data.js?v=11";
+import { state, set, subscribe } from "./state.js?v=11";
+import { setLang, applyI18n, t } from "./i18n.js?v=11";
+import { initMap } from "./maps.js?v=11";
 import {
   renderOverview, renderLand, renderTiming, renderClimate, renderDistrict, renderUpazila,
   renderDrivers, renderMethods, resizeAll,
-} from "./views.js?v=10";
+} from "./views.js?v=11";
 
 const RENDER = {
   overview: renderOverview, land: renderLand, timing: renderTiming,
@@ -73,6 +73,7 @@ async function boot() {
   subscribe(patch => {
     if (!data) return;
     if (patch.upazila !== undefined && state.view === "upazila") render("upazila");
+    if (patch.district !== undefined && state.view === "district") render("district");
   });
 
   window.addEventListener("resize", () => {

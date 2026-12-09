@@ -1,12 +1,12 @@
 /* View renderers. */
-import { t, fmt } from "./i18n.js?v=10";
-import { state, set } from "./state.js?v=10";
+import { t, fmt } from "./i18n.js?v=11";
+import { state, set } from "./state.js?v=11";
 import {
   plotComposition, plotMatrix, plotSPI, plotSeasonal, plotHeat, plotScatter, plotPie,
   sankey, cumulative, plotRainfall, plotDistrictComposition, driverScatter, barRanking,
   CLASS_COLORS, TYPE_COLORS,
-} from "./charts.js?v=10";
-import { colorMap, legend, resizeMap } from "./maps.js?v=10";
+} from "./charts.js?v=11";
+import { colorMap, legend, resizeMap } from "./maps.js?v=11";
 
 const $ = id => document.getElementById(id);
 const kpi = (label, value, unit = "", foot = "") => `<div class="kpi">
@@ -170,10 +170,12 @@ export function renderDistrict(data) {
   const districts = [...new Set(feats.map(f => f.properties.district))].sort();
   if (!state.district || !districts.includes(state.district)) state.district = districts[0];
 
-  const sel = $("dist-select");
-  sel.innerHTML = districts.map(d => `<option value="${d}">${t(`district.${d}`)}</option>`).join("");
-  sel.value = state.district;
-  sel.onchange = () => { set({ district: sel.value }); };
+  $("dist-buttons").innerHTML = districts.map(d =>
+    `<button class="epoch-btn ${d === state.district ? "active" : ""}" data-dist="${d}">${t(`district.${d}`)}</button>`).join("");
+  document.querySelectorAll("#dist-buttons .epoch-btn").forEach(b => b.onclick = () => {
+    state.district = b.dataset.dist;
+    renderDistrict(data);
+  });
 
   const fs = feats.filter(f => f.properties.district === state.district).map(f => f.properties);
   const area = sumBy(fs, p => p.area_km2);
@@ -200,7 +202,7 @@ export function renderDistrict(data) {
     ]),
   ].join("");
 
-  plotDistrictComposition(feats);
+  plotDistrictComposition(feats, d => { state.district = d; renderDistrict(data); });
 
   const ua = data.upazilaAnnual || {};
   const names = fs.map(p => p.upazila);
