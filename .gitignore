@@ -23,3 +23,8 @@ Thumbs.db
 
 # Generated hub dashboards (built from repo-root sources)
 site/rajshahi/
+
+# Generated app assets
+apps/rajshahi/data/
+apps/rajshahi/tiles/
+apps/rajshahi/vendor/

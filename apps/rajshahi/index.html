@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rajshahi Agricultural Land Transformation Dashboard</title>
+<link rel="stylesheet" href="vendor/maplibre-gl.css" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body class="mode-simple">
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">RALT</div>
+      <div>
+        <h1 data-i18n="app.title">Rajshahi Agricultural Land Transformation Dashboard</h1>
+        <p data-i18n="app.subtitle">Greater Rajshahi · Rajshahi – Chapai Nawabganj – Naogaon, Bangladesh</p>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="seg" id="lang-toggle" role="group" aria-label="Language">
+        <button class="seg-btn active" data-lang="en">EN</button>
+        <button class="seg-btn" data-lang="bn">বাংলা</button>
+      </div>
+      <div class="seg" id="mode-toggle" role="group" aria-label="Detail level">
+        <button class="seg-btn active" data-mode="simple" data-i18n="mode.simple">Simple</button>
+        <button class="seg-btn" data-mode="expert" data-i18n="mode.expert">Expert</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-view="overview" data-i18n="nav.overview">Overview</button>
+  <button class="tab" data-view="land" data-i18n="nav.land">Land change</button>
+  <button class="tab" data-view="timing" data-i18n="nav.timing">Change timing</button>
+  <button class="tab" data-view="climate" data-i18n="nav.climate">Climate &amp; water</button>
+  <button class="tab" data-view="upazila" data-i18n="nav.upazila">Upazila profile</button>
+  <button class="tab" data-view="methods" data-i18n="nav.methods">Methods</button>
+</nav>
+
+<main>
+  <!-- OVERVIEW -->
+  <section class="view active" id="view-overview">
+    <div class="kpis" id="ov-kpis"></div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2 data-i18n="ov.map.title">Where change is happening</h2>
+          <select id="ov-metric" class="select"></select>
+        </div>
+        <div id="map-overview" class="map"></div>
+        <div class="legend" id="ov-legend"></div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2 data-i18n="ov.slope.title">Land-cover share, 1988 → 2025</h2></div>
+          <div id="slope" class="chart"></div>
+        </div>
+        <div class="card what" id="ov-what">
+          <h2 data-i18n="ov.what.title">What this means</h2>
+          <ul id="ov-what-list"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LAND -->
+  <section class="view" id="view-land">
+    <div class="card">
+      <div class="card-head">
+        <h2 data-i18n="land.title">Land cover by epoch</h2>
+        <div class="epochs" id="epoch-buttons"></div>
+      </div>
+      <div class="land-layout">
+        <div>
+          <img id="land-img" class="land-img" alt="Classified land cover" />
+          <div class="legend" id="land-legend"></div>
+          <p class="caption" id="land-caption"></p>
+        </div>
+        <div class="stack">
+          <div class="card inset">
+            <div class="card-head"><h2 data-i18n="land.comp.title">Composition</h2><span class="hint" data-i18n="land.comp.hint">% of mapped area</span></div>
+            <div id="composition" class="chart short"></div>
+          </div>
+          <div class="card inset">
+            <div class="card-head"><h2 data-i18n="land.flows.title">Dominant transitions</h2><span class="hint">1988 → 2025</span></div>
+            <div id="sankey" class="chart short"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card expert-only">
+      <div class="card-head"><h2 data-i18n="land.matrix.title">Transition matrix</h2><span class="hint" data-i18n="land.matrix.hint">log colour scale · hectares</span></div>
+      <div id="matrix" class="chart"></div>
+    </div>
+    <div class="card notice" id="land-notice"></div>
+  </section>
+
+  <!-- TIMING -->
+  <section class="view" id="view-timing">
+    <div class="kpis" id="tm-kpis"></div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2 data-i18n="tm.map.title">When did change happen?</h2>
+          <div class="seg" id="tm-toggle">
+            <button class="seg-btn active" data-map="year" data-i18n="tm.map.year">Change year</button>
+            <button class="seg-btn" data-map="type" data-i18n="tm.map.type">Change type</button>
+          </div>
+        </div>
+        <img id="tm-img" class="land-img" alt="Change timing map" />
+        <div class="legend" id="tm-legend"></div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2 data-i18n="tm.cum.title">Cumulative conversion</h2><span class="hint" data-i18n="tm.cum.hint">drag to choose a year</span></div>
+          <div id="cumulative" class="chart"></div>
+          <div id="tm-year-label" class="year-label"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2 data-i18n="tm.type.title">Type of change</h2></div>
+          <div id="tm-pie" class="chart short"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLIMATE -->
+  <section class="view" id="view-climate">
+    <div class="kpis" id="cl-kpis"></div>
+    <div class="card">
+      <div class="card-head">
+        <h2 data-i18n="cl.spi.title">Standardised precipitation index</h2>
+        <div class="seg" id="spi-toggle">
+          <button class="seg-btn active" data-spi="spi3">SPI-3</button>
+          <button class="seg-btn" data-spi="spi6">SPI-6</button>
+          <button class="seg-btn" data-spi="spi12">SPI-12</button>
+        </div>
+      </div>
+      <div id="spi" class="chart heat"></div>
+      <p class="caption" data-i18n="cl.spi.caption">Blue is wet, red is dry. Each cell is one month.</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2 data-i18n="cl.seasonal.title">Seasonal rainfall</h2></div>
+        <div id="seasonal" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2 data-i18n="cl.heat.title">Heat and dry spells</h2></div>
+        <div id="heat" class="chart"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2 data-i18n="cl.scatter.title">Exposure versus change</h2><span class="hint" data-i18n="cl.scatter.hint">click a point to open its profile</span></div>
+      <div id="scatter" class="chart"></div>
+    </div>
+  </section>
+
+  <!-- UPAZILA -->
+  <section class="view" id="view-upazila">
+    <div class="card no-print">
+      <div class="card-head">
+        <h2 data-i18n="up.title">Upazila profile</h2>
+        <div class="row">
+          <select id="up-select" class="select wide"></select>
+          <button class="btn" id="print-btn" data-i18n="up.print">Print brief</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="brief" id="brief">
+      <div class="brief-head">
+        <div>
+          <div class="eyebrow" data-i18n="up.brief.eyebrow">Upazila brief</div>
+          <h2 id="brief-name">—</h2>
+          <p id="brief-district" class="muted"></p>
+        </div>
+        <div class="brief-mark">RALT</div>
+      </div>
+      <div class="profile" id="up-cards"></div>
+      <div class="grid-2">
+        <div class="card inset"><div class="card-head"><h2 data-i18n="up.rain.title">Rainfall history</h2></div><div id="up-rain" class="chart short"></div></div>
+        <div class="card inset"><div class="card-head"><h2 data-i18n="up.heat.title">Heat and dry spells</h2></div><div id="up-heat" class="chart short"></div></div>
+      </div>
+      <p class="caption" data-i18n="up.brief.note">Climate indicators are aggregated from 0.05–0.1° grids; land-cover values are modelled and provisional.</p>
+    </div>
+
+    <div class="card no-print">
+      <div class="card-head"><h2 data-i18n="up.table.title">All upazilas</h2><span class="hint" data-i18n="up.table.hint">click a row to load the profile</span></div>
+      <div class="table-wrap"><table id="up-table" class="data-table"></table></div>
+    </div>
+  </section>
+
+  <!-- METHODS -->
+  <section class="view" id="view-methods">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2 data-i18n="me.sources.title">Data sources</h2></div>
+        <div class="table-wrap"><table class="data-table" id="me-sources"></table></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2 data-i18n="me.read.title">How to read this dashboard</h2></div>
+        <ul class="bullets" id="me-read"></ul>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2 data-i18n="me.data.title">Downloads and provenance</h2></div>
+      <p class="body-text" data-i18n="me.data.text">Every figure is generated by the open pipeline in src/rj. The tables below are the same files the charts use.</p>
+      <div class="downloads" id="downloads"></div>
+      <div class="manifest" id="manifest"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span data-i18n="footer.left">Rajshahi Agricultural Land Transformation Dashboard</span>
+  <span data-i18n="footer.right">Secondary data only · methods in the dashboard</span>
+</footer>
+
+<script src="vendor/d3.min.js"></script>
+<script src="vendor/d3-sankey.min.js"></script>
+<script src="vendor/plotly.min.js"></script>
+<script src="vendor/maplibre-gl.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
