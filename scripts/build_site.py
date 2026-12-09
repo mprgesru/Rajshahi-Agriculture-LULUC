@@ -20,6 +20,11 @@ DASHBOARDS = {
     "rajshahi": ROOT / "Rajshahi-Dashboard.html",
 }
 
+# slug -> source directory (multi-file apps)
+APPS = {
+    "land-transformation": ROOT / "apps" / "rajshahi",
+}
+
 
 def main() -> None:
     for slug, src in DASHBOARDS.items():
@@ -32,9 +37,22 @@ def main() -> None:
         shutil.copyfile(src, dest)
         print(f"  {src.name} -> site/{slug}/index.html ({dest.stat().st_size/1e6:.1f} MB)")
 
+    for slug, src in APPS.items():
+        if not src.exists():
+            print(f"  skip {slug}: {src} not found")
+            continue
+        for needed in ("data", "tiles", "vendor"):
+            if not (src / needed).exists():
+                print(f"  warning: {src}/{needed} missing — run `python scripts/build_app.py` first")
+        dest = SITE / slug
+        if dest.exists():
+            shutil.rmtree(dest)
+        shutil.copytree(src, dest)
+        print(f"  {src.name}/ -> site/{slug}/ ({sum(p.stat().st_size for p in dest.rglob('*') if p.is_file())/1e6:.1f} MB)")
+
     # A manifest of what was copied, useful for deployment checks.
     (SITE / "build.json").write_text(
-        '{"dashboards": [' + ", ".join(f'"{s}"' for s in DASHBOARDS) + "]}",
+        '{"dashboards": [' + ", ".join(f'"{s}"' for s in list(DASHBOARDS) + list(APPS)) + "]}",
         encoding="utf-8",
     )
     print(f"site ready: {SITE}")

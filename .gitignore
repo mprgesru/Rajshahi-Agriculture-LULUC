@@ -28,3 +28,6 @@ site/rajshahi/
 apps/rajshahi/data/
 apps/rajshahi/tiles/
 apps/rajshahi/vendor/
+
+# Generated hub app copies
+site/land-transformation/

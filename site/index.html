@@ -51,7 +51,7 @@
   </div>
 </footer>
 
-<script src="dashboards.js?v=5"></script>
+<script src="dashboards.js?v=6"></script>
 <script>
   const grid = document.getElementById("grid");
   const items = (window.DASHBOARDS || []);
@@ -62,7 +62,7 @@
     return `<${tag} ${attrs}>
       <div class="card-top">
         <h3>${d.title}</h3>
-        <span class="status ${disabled ? "draft" : ""}">${d.status}</span>
+        <span class="status ${disabled ? "draft" : ""} ${d.legacy ? "legacy" : ""}">${d.status}</span>
       </div>
       <p>${d.description}</p>
       <div class="tags">${(d.tags || []).map(t => `<span class="tag">${t}</span>`).join("")}</div>
