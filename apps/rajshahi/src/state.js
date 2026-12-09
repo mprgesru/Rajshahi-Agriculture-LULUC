@@ -4,6 +4,7 @@ export const state = {
   mode: "simple",
   view: "overview",
   upazila: null,
+  district: null,
   metric: "c1",
   epoch: "2025",
   spi: "spi3",

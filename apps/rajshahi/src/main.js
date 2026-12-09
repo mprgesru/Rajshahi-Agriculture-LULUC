@@ -4,12 +4,14 @@ import { state, set, subscribe } from "./state.js";
 import { setLang, applyI18n, t } from "./i18n.js";
 import { initMap } from "./maps.js";
 import {
-  renderOverview, renderLand, renderTiming, renderClimate, renderUpazila, renderMethods, resizeAll,
+  renderOverview, renderLand, renderTiming, renderClimate, renderDistrict, renderUpazila,
+  renderDrivers, renderMethods, resizeAll,
 } from "./views.js";
 
 const RENDER = {
   overview: renderOverview, land: renderLand, timing: renderTiming,
-  climate: renderClimate, upazila: renderUpazila, methods: renderMethods,
+  climate: renderClimate, district: renderDistrict, upazila: renderUpazila,
+  drivers: renderDrivers, methods: renderMethods,
 };
 
 let data = null;
@@ -48,15 +50,6 @@ async function boot() {
     set({ lang: b.dataset.lang });
     applyI18n();
     rendered.clear();
-    render(state.view);
-  }));
-
-  document.querySelectorAll("#mode-toggle .seg-btn").forEach(b => b.addEventListener("click", () => {
-    if (state.mode === b.dataset.mode) return;
-    document.querySelectorAll("#mode-toggle .seg-btn").forEach(x => x.classList.toggle("active", x === b));
-    document.body.classList.toggle("mode-expert", b.dataset.mode === "expert");
-    document.body.classList.toggle("mode-simple", b.dataset.mode === "simple");
-    set({ mode: b.dataset.mode });
     render(state.view);
   }));
 

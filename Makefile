@@ -11,6 +11,7 @@ help:
 	@echo "  make climate    CHIRPS rainfall + ERA5-Land temperature + indices"
 	@echo "  make land       Landsat composites, classification, transitions"
 	@echo "  make annual     Annual change detection (change year/type)"
+	@echo "  make context    Terrain and population context (DEM, WorldPop)"
 	@echo "  make app        Prepare the new dashboard app (data, tiles, libs)"
 	@echo "  make site       Assemble the static hub site for publishing"
 	@echo "  make all        aoi -> climate -> land"
@@ -32,6 +33,9 @@ land:
 
 annual:
 	$(PY) -m rj.annual
+
+context:
+	$(PY) -m rj.context
 
 app:
 	$(PY) scripts/build_app.py

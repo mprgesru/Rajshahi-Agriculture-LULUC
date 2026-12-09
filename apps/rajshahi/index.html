@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="vendor/maplibre-gl.css" />
 <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="mode-simple">
+<body>
 
 <header class="topbar">
   <div class="topbar-inner">
@@ -23,10 +23,6 @@
         <button class="seg-btn active" data-lang="en">EN</button>
         <button class="seg-btn" data-lang="bn">বাংলা</button>
       </div>
-      <div class="seg" id="mode-toggle" role="group" aria-label="Detail level">
-        <button class="seg-btn active" data-mode="simple" data-i18n="mode.simple">Simple</button>
-        <button class="seg-btn" data-mode="expert" data-i18n="mode.expert">Expert</button>
-      </div>
     </div>
   </div>
 </header>
@@ -36,7 +32,9 @@
   <button class="tab" data-view="land" data-i18n="nav.land">Land change</button>
   <button class="tab" data-view="timing" data-i18n="nav.timing">Change timing</button>
   <button class="tab" data-view="climate" data-i18n="nav.climate">Climate &amp; water</button>
+  <button class="tab" data-view="district" data-i18n="nav.district">District profile</button>
   <button class="tab" data-view="upazila" data-i18n="nav.upazila">Upazila profile</button>
+  <button class="tab" data-view="drivers" data-i18n="nav.drivers">Drivers</button>
   <button class="tab" data-view="methods" data-i18n="nav.methods">Methods</button>
 </nav>
 
@@ -55,14 +53,18 @@
       </div>
       <div class="stack">
         <div class="card">
-          <div class="card-head"><h2 data-i18n="ov.slope.title">Land-cover share, 1988 → 2025</h2></div>
-          <div id="slope" class="chart"></div>
+          <div class="card-head"><h2 data-i18n="ov.comp.title">Land-cover composition</h2><span class="hint" data-i18n="land.comp.hint">% of mapped area</span></div>
+          <div id="composition" class="chart short"></div>
         </div>
-        <div class="card what" id="ov-what">
-          <h2 data-i18n="ov.what.title">What this means</h2>
-          <ul id="ov-what-list"></ul>
+        <div class="card">
+          <div class="card-head"><h2 data-i18n="ov.rain.title">Rainfall and drought signal</h2><span class="hint" data-i18n="ov.rain.hint">1991–2020 baseline</span></div>
+          <div id="rainfall" class="chart short"></div>
         </div>
       </div>
+    </div>
+    <div class="card what">
+      <h2 data-i18n="ov.what.title">What the dashboard is telling us</h2>
+      <ul id="ov-what-list"></ul>
     </div>
   </section>
 
@@ -82,7 +84,7 @@
         <div class="stack">
           <div class="card inset">
             <div class="card-head"><h2 data-i18n="land.comp.title">Composition</h2><span class="hint" data-i18n="land.comp.hint">% of mapped area</span></div>
-            <div id="composition" class="chart short"></div>
+            <div id="composition2" class="chart short"></div>
           </div>
           <div class="card inset">
             <div class="card-head"><h2 data-i18n="land.flows.title">Dominant transitions</h2><span class="hint">1988 → 2025</span></div>
@@ -91,11 +93,11 @@
         </div>
       </div>
     </div>
-    <div class="card expert-only">
+    <div class="card">
       <div class="card-head"><h2 data-i18n="land.matrix.title">Transition matrix</h2><span class="hint" data-i18n="land.matrix.hint">log colour scale · hectares</span></div>
       <div id="matrix" class="chart"></div>
     </div>
-    <div class="card notice" id="land-notice"></div>
+    <p class="page-summary" id="sum-land"></p>
   </section>
 
   <!-- TIMING -->
@@ -115,7 +117,7 @@
       </div>
       <div class="stack">
         <div class="card">
-          <div class="card-head"><h2 data-i18n="tm.cum.title">Cumulative conversion</h2><span class="hint" data-i18n="tm.cum.hint">drag to choose a year</span></div>
+          <div class="card-head"><h2 data-i18n="tm.cum.title">Cumulative conversion</h2><span class="hint" data-i18n="tm.cum.hint">click to choose a year</span></div>
           <div id="cumulative" class="chart"></div>
           <div id="tm-year-label" class="year-label"></div>
         </div>
@@ -125,6 +127,7 @@
         </div>
       </div>
     </div>
+    <p class="page-summary" id="sum-timing"></p>
   </section>
 
   <!-- CLIMATE -->
@@ -156,6 +159,30 @@
       <div class="card-head"><h2 data-i18n="cl.scatter.title">Exposure versus change</h2><span class="hint" data-i18n="cl.scatter.hint">click a point to open its profile</span></div>
       <div id="scatter" class="chart"></div>
     </div>
+    <p class="page-summary" id="sum-climate"></p>
+  </section>
+
+  <!-- DISTRICT -->
+  <section class="view" id="view-district">
+    <div class="card">
+      <div class="card-head">
+        <h2 data-i18n="dist.title">District profile</h2>
+        <select id="dist-select" class="select wide"></select>
+      </div>
+      <div class="profile" id="dist-cards"></div>
+      <div class="grid-2">
+        <div class="card inset">
+          <div class="card-head"><h2 data-i18n="dist.comp.title">Land-cover composition by district</h2></div>
+          <div id="dist-comp" class="chart short"></div>
+        </div>
+        <div class="card inset">
+          <div class="card-head"><h2 data-i18n="dist.rain.title">Rainfall history</h2></div>
+          <div id="dist-rain" class="chart short"></div>
+        </div>
+      </div>
+      <div class="table-wrap"><table id="dist-table" class="data-table"></table></div>
+    </div>
+    <p class="page-summary" id="sum-district"></p>
   </section>
 
   <!-- UPAZILA -->
@@ -182,7 +209,7 @@
       <div class="profile" id="up-cards"></div>
       <div class="grid-2">
         <div class="card inset"><div class="card-head"><h2 data-i18n="up.rain.title">Rainfall history</h2></div><div id="up-rain" class="chart short"></div></div>
-        <div class="card inset"><div class="card-head"><h2 data-i18n="up.heat.title">Heat and dry spells</h2></div><div id="up-heat" class="chart short"></div></div>
+        <div class="card inset"><div class="card-head"><h2 data-i18n="up.land.title">Land-cover change</h2></div><div id="up-land" class="chart short"></div></div>
       </div>
       <p class="caption" data-i18n="up.brief.note">Climate indicators are aggregated from 0.05–0.1° grids; land-cover values are modelled and provisional.</p>
     </div>
@@ -191,6 +218,33 @@
       <div class="card-head"><h2 data-i18n="up.table.title">All upazilas</h2><span class="hint" data-i18n="up.table.hint">click a row to load the profile</span></div>
       <div class="table-wrap"><table id="up-table" class="data-table"></table></div>
     </div>
+    <p class="page-summary" id="sum-upazila"></p>
+  </section>
+
+  <!-- DRIVERS -->
+  <section class="view" id="view-drivers">
+    <div class="kpis" id="dr-kpis"></div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2 data-i18n="dr.low.title">Waterlogging and pond expansion</h2><span class="hint" data-i18n="dr.low.hint">each point is an upazila</span></div>
+        <div id="dr-low" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2 data-i18n="dr.orch.title">Population pressure and orchard gain</h2><span class="hint" data-i18n="dr.orch.hint">each point is an upazila</span></div>
+        <div id="dr-orch" class="chart"></div>
+      </div>
+    </div>
+    <div class="grid-2 equal">
+      <div class="card">
+        <div class="card-head"><h2 data-i18n="dr.bar1.title">Lowland share by upazila</h2></div>
+        <div id="dr-lowbar" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2 data-i18n="dr.bar2.title">Population density</h2></div>
+        <div id="dr-popbar" class="chart"></div>
+      </div>
+    </div>
+    <p class="page-summary" id="sum-drivers"></p>
   </section>
 
   <!-- METHODS -->
@@ -207,10 +261,11 @@
     </div>
     <div class="card">
       <div class="card-head"><h2 data-i18n="me.data.title">Downloads and provenance</h2></div>
-      <p class="body-text" data-i18n="me.data.text">Every figure is generated by the open pipeline in src/rj. The tables below are the same files the charts use.</p>
+      <p class="body-text" data-i18n="me.data.text">Every figure is generated by the open pipeline in src/rj. The links below are the same files the charts use.</p>
       <div class="downloads" id="downloads"></div>
       <div class="manifest" id="manifest"></div>
     </div>
+    <p class="page-summary" id="sum-methods"></p>
   </section>
 </main>
 

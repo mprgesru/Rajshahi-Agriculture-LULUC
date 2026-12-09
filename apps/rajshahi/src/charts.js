@@ -30,7 +30,7 @@ const el = id => document.getElementById(id);
 const cls = (k, short = true) => t(`class.${short ? "short." : ""}${k}`);
 
 /* ---------------------------------------------------------------- Plotly */
-export function plotComposition(lulcArea) {
+export function plotComposition(target, lulcArea) {
   const share = lulcArea?.share; if (!share) return;
   const epochs = Object.keys(share);
   const classes = ["cropland", "orchard", "wetland", "water", "built", "bare"];
@@ -39,7 +39,7 @@ export function plotComposition(lulcArea) {
     marker: { color: CLASS_COLORS[c] },
     hovertemplate: `%{x}: %{y:.1f}%<extra>${cls(c)}</extra>`,
   }));
-  Plotly.newPlot("composition", traces, baseLayout({
+  Plotly.newPlot(target, traces, baseLayout({
     barmode: "stack", height: 240,
     xaxis: ax(""), yaxis: ax("", { range: [0, 100] }),
     legend: { orientation: "h", y: -0.28, font: { size: 9.5 } },
@@ -145,6 +145,59 @@ export function plotPie(changeSeries) {
     textinfo: "percent", hovertemplate: "%{label}: %{value:,.0f} ha<extra></extra>",
   }], baseLayout({ height: 240, margin: { l: 8, r: 8, t: 8, b: 8 },
     legend: { orientation: "h", y: -0.12, font: { size: 9.5 } } }), CFG);
+}
+
+export function plotRainfall(annual) {
+  if (!annual) return;
+  const mean = annual.p_annual.reduce((s, v) => s + (v || 0), 0) / annual.p_annual.filter(v => v).length;
+  Plotly.newPlot("rainfall", [
+    { type: "bar", x: annual.year, y: annual.p_annual, name: "", marker: { color: annual.p_annual.map(v => v < mean ? "#c9622f" : "#1d7a8c") },
+      hovertemplate: "%{x}: %{y:,.0f} mm<extra></extra>" },
+  ], baseLayout({ height: 240, showlegend: false, xaxis: ax(""), yaxis: ax("mm/year"),
+    shapes: [{ type: "line", x0: annual.year[0], x1: annual.year[annual.year.length - 1], y0: mean, y1: mean,
+      line: { color: "#0f2430", width: 1, dash: "dot" } }] }), CFG);
+}
+
+export function plotDistrictComposition(features) {
+  const districts = [...new Set(features.map(f => f.properties.district))].sort();
+  const classes = ["cropland", "orchard", "wetland", "water", "built", "bare"];
+  const totals = {}, shares = {};
+  districts.forEach(d => {
+    const fs = features.filter(f => f.properties.district === d);
+    const sum = c => fs.reduce((s, f) => s + (f.properties[c] || 0), 0);
+    totals[d] = classes.reduce((s, c) => s + sum("c" + (classes.indexOf(c) + 1)), 0) || 1;
+    shares[d] = {};
+    classes.forEach((c, i) => { shares[d][c] = 100 * sum("c" + (i + 1)) / totals[d]; });
+  });
+  const traces = classes.map(c => ({
+    type: "bar", name: cls(c), x: districts.map(d => t(`district.${d}`)), y: districts.map(d => shares[d][c]),
+    marker: { color: CLASS_COLORS[c] }, hovertemplate: `%{x}: %{y:.1f}%<extra>${cls(c)}</extra>`,
+  }));
+  Plotly.newPlot("dist-comp", traces, baseLayout({ barmode: "stack", height: 260,
+    margin: { l: 44, r: 10, t: 6, b: 74 },
+    xaxis: ax("", { tickfont: { size: 9.5 } }), yaxis: ax("", { range: [0, 100] }),
+    legend: { orientation: "h", y: -0.42, font: { size: 9 } } }), CFG);
+}
+
+export function driverScatter(target, rows, xKey, yKey, xTitle, yTitle, onSelect) {
+  const pts = rows.filter(r => Number.isFinite(r[xKey]) && Number.isFinite(r[yKey]));
+  Plotly.newPlot(target, [{
+    type: "scatter", mode: "markers", x: pts.map(r => r[xKey]), y: pts.map(r => r[yKey]),
+    text: pts.map(r => r.upazila),
+    marker: { size: 7, color: "#1d7a8c", opacity: .8, line: { width: .6, color: "#fff" } },
+    hovertemplate: "%{text}<br>" + xTitle + " %{x:.1f} · " + yTitle + " %{y:.1f}<extra></extra>",
+  }], baseLayout({ height: 300, xaxis: ax(xTitle), yaxis: ax(yTitle) }), CFG);
+  const elm = el(target);
+  elm.on("plotly_click", d => { const u = d.points[0].text; if (u && onSelect) onSelect(u); });
+}
+
+export function barRanking(target, rows, key, unit, color = "#1d7a8c") {
+  const arr = rows.filter(r => Number.isFinite(r[key])).sort((a, b) => b[key] - a[key]).slice(0, 14).reverse();
+  Plotly.newPlot(target, [{
+    type: "bar", orientation: "h", x: arr.map(r => r[key]), y: arr.map(r => r.upazila),
+    marker: { color }, hovertemplate: "%{y}: %{x:,.1f}" + unit + "<extra></extra>",
+  }], baseLayout({ height: 320, margin: { l: 130, r: 12, t: 6, b: 30 },
+    xaxis: ax(unit), yaxis: ax("", { automargin: true }) }), CFG);
 }
 
 /* ------------------------------------------------------------------- D3 */

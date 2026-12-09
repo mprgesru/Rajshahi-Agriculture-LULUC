@@ -31,10 +31,12 @@ vendor/           generated: d3, d3-sankey, plotly, maplibre (gitignored)
 
 ## Features
 
-- Six views: Overview, Land change, Change timing, Climate & water, Upazila profile, Methods
-- Bangla / English toggle; Simple / Expert detail toggle
+- Eight views: Overview, Land change, Change timing, Climate & water, District profile, Upazila profile, Drivers, Methods
+- Bangla / English toggle
 - Linked upazila selection across map, scatter and table
 - Click-to-select year on the cumulative conversion chart
+- Terrain and population drivers (Copernicus DEM, WorldPop)
+- Summary paragraph at the foot of every view except Overview
 - Printable upazila brief (print CSS)
 - CSV downloads generated from the same loaded files
 
