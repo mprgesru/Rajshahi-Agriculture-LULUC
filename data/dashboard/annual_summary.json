@@ -1,0 +1,15 @@
+{
+  "years": [
+    1988,
+    2023
+  ],
+  "share_changed_pct": 35.0,
+  "area_changed_ha": 264505.0,
+  "median_change_year": 2010,
+  "by_type_ha": {
+    "Vegetation gain": 100474.0,
+    "Vegetation loss": 134305.0,
+    "Water gain": 18723.0,
+    "Built-up gain": 11003.0
+  }
+}

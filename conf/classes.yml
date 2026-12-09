@@ -1,0 +1,57 @@
+# Land-cover class schema.
+# Designed so that rice/other annual cropland, mango orchard and aquaculture pond
+# can be separated with multi-season evidence at 30 m.
+classes:
+  - id: 1
+    key: cropland
+    name: Annual cropland (rice / other)
+    color: "#E8C547"
+    definition: >
+      Land under annual crops (aman/boro rice, wheat, maize, pulses, vegetables).
+      Shows strong seasonal NDVI amplitude and, for rice, seasonal surface water.
+  - id: 2
+    key: mango
+    name: Mango orchard
+    color: "#2E7D32"
+    definition: >
+      Dense, regularly planted mango orchard. Evergreen canopy with high dry-season
+      NDVI, orchard patch geometry, and a distinct Feb-Apr flowering/fruiting signal.
+  - id: 3
+    key: perennial
+    name: Other orchard / mixed perennial
+    color: "#81C784"
+    definition: >
+      Litchi, jackfruit, betel, bamboo and mixed homestead perennial vegetation that
+      does not show the mango phenological signature.
+  - id: 4
+    key: pond
+    name: Aquaculture pond
+    color: "#1E88E5"
+    definition: >
+      Constructed or managed fish pond: permanent water in both dry and monsoon
+      seasons, geometric boundaries, not connected to the active river channel.
+  - id: 5
+    key: wetland
+    name: Wetland / river
+    color: "#4FC3F7"
+    definition: >
+      Natural wetland (beel), river channel and seasonal floodplain water bodies.
+  - id: 6
+    key: built
+    name: Built-up / homestead
+    color: "#B23A48"
+    definition: >
+      Settlements, roads, brickfields, institutions and other impervious surfaces.
+  - id: 7
+    key: fallow
+    name: Fallow / bare
+    color: "#A1887F"
+    definition: >
+      Bare soil, recently cleared land, dry char sand and land between crops.
+  - id: 8
+    key: winter_crop
+    name: Winter vegetables / other rabi crop
+    color: "#F4A261"
+    definition: >
+      Distinct winter (rabi) vegetable or potato fields with high dry-season
+      vegetation vigour and low monsoon waterlogging.

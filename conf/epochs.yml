@@ -1,0 +1,48 @@
+# Land-cover epochs and seasonal windows.
+# The first epoch is 1987/88 because Landsat 5/4 coverage of this path/row in
+# the Collection 2 archive begins in December 1987 (verified via STAC search);
+# 1984/85 is not available. Windows are two years wide where the archive is
+# thin, to maximise clear-sky coverage.
+epochs:
+  - id: 1988
+    years: [1987, 1988]
+    label: "1987/88"
+    sensors: [landsat-4, landsat-5]
+  - id: 1995
+    years: [1994, 1995]
+    label: "1994/95"
+    sensors: [landsat-5]
+  - id: 2005
+    years: [2004, 2005]
+    label: "2004/05"
+    sensors: [landsat-5]
+  - id: 2015
+    years: [2014, 2015]
+    label: "2014/15"
+    sensors: [landsat-8]
+  - id: 2025
+    years: [2024, 2025]
+    label: "2024/25"
+    sensors: [landsat-8, landsat-9]
+
+# Seasonal windows (month-day ranges, inclusive). Bangladesh crop calendar:
+#   rabi/boro   : Dec-Mar (irrigated rice, vegetables, wheat)
+#   pre-kharif  : Mar-May (aus rice, land preparation)
+#   kharif      : Jun-Oct (aman rice, maximum pond extent)
+seasons:
+  dry:
+    label: "Dry / rabi (Jan-Apr)"
+    start: [1, 1]
+    end: [4, 30]
+  monsoon:
+    label: "Monsoon (Sep-Oct)"
+    start: [9, 1]
+    end: [10, 31]
+  mango:
+    label: "Mango window (Feb-Apr)"
+    start: [2, 1]
+    end: [4, 30]
+
+# Cloud / scene filters
+max_cloud_pct: 50
+min_valid_fraction: 0.5

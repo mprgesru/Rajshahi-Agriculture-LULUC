@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dashboard Hub · MPRG ESRU</title>
+<link rel="icon" href="assets/esru-portrait.png?v=5" />
+<link rel="stylesheet" href="styles.css?v=5" />
+<script>
+  // Simple session gate. Cloudflare Access is the security boundary; this is a
+  // convenience layer requested for the hub.
+  if (sessionStorage.getItem("hub_auth") !== "1") {
+    location.replace("login.html");
+  }
+</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <img class="mark-img" src="assets/esru-portrait.png?v=5" width="96" height="96" alt="Dr Md Masud Parves Rana" />
+      <div>
+        <h1>Dr Md Masud Parves Rana</h1>
+        <p>Professor, Department of Geography and Environmental Studies<br>University of Rajshahi, Bangladesh</p>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="#" id="lock">Lock</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="eyebrow">dashboard.mprgesru.com</div>
+    <h2>My Dashboards</h2>
+    <p>
+      A single place for the unit's live dashboards. Each one is a self-contained
+      application built from open data, with its methods and limitations documented
+      inside.
+    </p>
+  </section>
+
+  <section class="grid" id="grid" aria-live="polite"></section>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <span>ESRU · Department of Geography and Environmental Studies, University of Rajshahi</span>
+    <span>dashboard.mprgesru.com</span>
+  </div>
+</footer>
+
+<script src="dashboards.js?v=6"></script>
+<script>
+  const grid = document.getElementById("grid");
+  const items = (window.DASHBOARDS || []);
+  grid.innerHTML = items.map(d => {
+    const disabled = !d.href;
+    const tag = disabled ? "div" : "a";
+    const attrs = disabled ? 'class="card disabled"' : `class="card" href="${d.href}"`;
+    return `<${tag} ${attrs}>
+      <div class="card-top">
+        <h3>${d.title}</h3>
+        <span class="status ${disabled ? "draft" : ""} ${d.legacy ? "legacy" : ""}">${d.status}</span>
+      </div>
+      <p>${d.description}</p>
+      <div class="tags">${(d.tags || []).map(t => `<span class="tag">${t}</span>`).join("")}</div>
+      <div class="card-foot">
+        <span>${d.updated ? "Updated " + d.updated : "Not yet published"}</span>
+        <span class="open">${disabled ? "—" : "Open dashboard →"}</span>
+      </div>
+    </${tag}>`;
+  }).join("");
+
+  document.getElementById("lock").addEventListener("click", (e) => {
+    e.preventDefault();
+    sessionStorage.removeItem("hub_auth");
+    location.href = "login.html";
+  });
+</script>
+</body>
+</html>
