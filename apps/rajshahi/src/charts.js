@@ -1,5 +1,5 @@
 /* Chart layer: Plotly for analytical charts, D3 for bespoke visuals. */
-import { t, fmt } from "./i18n.js";
+import { t, fmt } from "./i18n.js?v=10";
 
 export const CLASS_COLORS = {
   cropland: "#E8C547", orchard: "#2E7D32", built: "#B23A48",

@@ -1,12 +1,12 @@
 /* View renderers. */
-import { t, fmt } from "./i18n.js";
-import { state, set } from "./state.js";
+import { t, fmt } from "./i18n.js?v=10";
+import { state, set } from "./state.js?v=10";
 import {
   plotComposition, plotMatrix, plotSPI, plotSeasonal, plotHeat, plotScatter, plotPie,
   sankey, cumulative, plotRainfall, plotDistrictComposition, driverScatter, barRanking,
   CLASS_COLORS, TYPE_COLORS,
-} from "./charts.js";
-import { colorMap, legend, resizeMap } from "./maps.js";
+} from "./charts.js?v=10";
+import { colorMap, legend, resizeMap } from "./maps.js?v=10";
 
 const $ = id => document.getElementById(id);
 const kpi = (label, value, unit = "", foot = "") => `<div class="kpi">

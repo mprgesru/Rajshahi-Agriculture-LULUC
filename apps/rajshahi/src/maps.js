@@ -1,6 +1,6 @@
 /* MapLibre choropleth with the bundled local tiles. */
-import { set } from "./state.js";
-import { t, fmt } from "./i18n.js";
+import { set } from "./state.js?v=10";
+import { t, fmt } from "./i18n.js?v=10";
 
 const SEQ = ["#d3e8ec", "#a5cdd6", "#74b0bd", "#4493a3", "#227080", "#0f4f5c"];
 let map = null;

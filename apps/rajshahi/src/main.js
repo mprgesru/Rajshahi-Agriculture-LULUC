@@ -1,12 +1,12 @@
 /* Boot, navigation, language and detail-level controls. */
-import { loadAll } from "./data.js";
-import { state, set, subscribe } from "./state.js";
-import { setLang, applyI18n, t } from "./i18n.js";
-import { initMap } from "./maps.js";
+import { loadAll } from "./data.js?v=10";
+import { state, set, subscribe } from "./state.js?v=10";
+import { setLang, applyI18n, t } from "./i18n.js?v=10";
+import { initMap } from "./maps.js?v=10";
 import {
   renderOverview, renderLand, renderTiming, renderClimate, renderDistrict, renderUpazila,
   renderDrivers, renderMethods, resizeAll,
-} from "./views.js";
+} from "./views.js?v=10";
 
 const RENDER = {
   overview: renderOverview, land: renderLand, timing: renderTiming,
