@@ -1,4 +1,4 @@
-.PHONY: help env aoi climate land dashboard all serve clean
+.PHONY: help env aoi climate land annual site all serve clean
 
 PY := .venv/bin/python
 export PYTHONPATH := src
@@ -10,6 +10,8 @@ help:
 	@echo "  make aoi        build study-area boundaries and the 1 km grid"
 	@echo "  make climate    CHIRPS rainfall + ERA5-Land temperature + indices"
 	@echo "  make land       Landsat composites, classification, transitions"
+	@echo "  make annual     Annual change detection (change year/type)"
+	@echo "  make site       Assemble the static hub site for publishing"
 	@echo "  make all        aoi -> climate -> land"
 	@echo "  make serve      serve the dashboard at http://localhost:8000"
 	@echo "  make clean      remove generated data (not raw downloads)"
@@ -26,6 +28,12 @@ climate:
 
 land:
 	$(PY) -m rj.landsat
+
+annual:
+	$(PY) -m rj.annual
+
+site:
+	$(PY) scripts/build_site.py
 
 all: aoi climate land
 
