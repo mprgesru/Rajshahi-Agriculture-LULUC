@@ -207,52 +207,6 @@ export function barRanking(target, rows, key, unit, color = "#1d7a8c") {
 }
 
 /* ------------------------------------------------------------------- D3 */
-export function slopeChart(lulcArea) {
-  const host = el("slope"); if (!host || !lulcArea?.share) return;
-  host.innerHTML = "";
-  const share = lulcArea.share;
-  const eps = Object.keys(share);
-  const a = eps[0], b = eps[eps.length - 1];
-  const rows = [
-    { key: "cropland", a: share[a].cropland || 0, b: share[b].cropland || 0 },
-    { key: "orchard", a: share[a].orchard || 0, b: share[b].orchard || 0 },
-    { key: "water", a: share[a].water || 0, b: share[b].water || 0 },
-    { key: "other", a: (share[a].built || 0) + (share[a].wetland || 0) + (share[a].bare || 0),
-      b: (share[b].built || 0) + (share[b].wetland || 0) + (share[b].bare || 0) },
-  ];
-  const W = host.clientWidth || 520, H = host.clientHeight || 280;
-  const m = { t: 18, r: 66, b: 22, l: 96 };
-  const svg = d3.select(host).append("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("width", "100%").attr("height", "100%");
-  const x = d3.scalePoint().domain([a, b]).range([m.l, W - m.r]);
-  const y = d3.scaleLinear().domain([0, 100]).range([H - m.b, m.t]);
-  svg.append("g").attr("transform", `translate(0,${H - m.b})`)
-    .call(d3.axisBottom(x).tickSize(0)).call(g => g.select(".domain").attr("stroke", "#dde7ec"));
-  svg.append("text").attr("x", W - m.r + 4).attr("y", m.t + 2).attr("font-size", 9.5).attr("fill", "#6b8492").text("% of area");
-
-  const dodge = (vals) => {
-    const order = vals.map((v, i) => [i, v]).sort((p, q) => p[1] - q[1]);
-    let last = -1e9;
-    const out = new Array(vals.length);
-    order.forEach(([i, v]) => { const yv = Math.max(v, last + 13); out[i] = yv; last = yv; });
-    return out;
-  };
-  const ya = dodge(rows.map(d => y(d.a)));
-  const yb = dodge(rows.map(d => y(d.b)));
-
-  rows.forEach((d, i) => {
-    const col = CLASS_COLORS[d.key] || "#8a9ba3";
-    const g = svg.append("g");
-    g.append("path").attr("d", d3.line().x(p => x(p[0])).y(p => y(p[1]))([[a, d.a], [b, d.b]]))
-      .attr("fill", "none").attr("stroke", col).attr("stroke-width", 2.4).attr("stroke-linecap", "round");
-    g.append("circle").attr("cx", x(a)).attr("cy", y(d.a)).attr("r", 3).attr("fill", col);
-    g.append("circle").attr("cx", x(b)).attr("cy", y(d.b)).attr("r", 3).attr("fill", col);
-    g.append("text").attr("x", x(a) - 9).attr("y", ya[i] + 3).attr("text-anchor", "end")
-      .attr("font-size", 10).attr("fill", "#3a5563").text(`${cls(d.key)} ${fmt(d.a, 1)}%`);
-    g.append("text").attr("x", x(b) + 9).attr("y", yb[i] + 3)
-      .attr("font-size", 10).attr("fill", col).attr("font-weight", 600).text(`${fmt(d.b, 1)}%`);
-  });
-}
-
 export function sankey(transitions, lulcArea) {
   const host = el("sankey"); if (!host || !transitions) return;
   host.innerHTML = "";
