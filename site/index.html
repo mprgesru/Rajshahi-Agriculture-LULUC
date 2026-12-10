@@ -4,29 +4,19 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dashboard Hub · MPRG ESRU</title>
-<link rel="icon" href="assets/esru-portrait.png?v=5" />
-<link rel="stylesheet" href="styles.css?v=5" />
-<script>
-  // Simple session gate. Cloudflare Access is the security boundary; this is a
-  // convenience layer requested for the hub.
-  if (sessionStorage.getItem("hub_auth") !== "1") {
-    location.replace("login.html");
-  }
-</script>
+<link rel="icon" href="assets/esru-portrait.png?v=6" />
+<link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
-      <img class="mark-img" src="assets/esru-portrait.png?v=5" width="96" height="96" alt="Dr Md Masud Parves Rana" />
+      <img class="mark-img" src="assets/esru-portrait.png?v=6" width="96" height="96" alt="Dr Md Masud Parves Rana" />
       <div>
         <h1>Dr Md Masud Parves Rana</h1>
         <p>Professor, Department of Geography and Environmental Studies<br>University of Rajshahi, Bangladesh</p>
       </div>
     </div>
-    <nav class="nav">
-      <a href="#" id="lock">Lock</a>
-    </nav>
   </div>
 </header>
 
@@ -73,11 +63,6 @@
     </${tag}>`;
   }).join("");
 
-  document.getElementById("lock").addEventListener("click", (e) => {
-    e.preventDefault();
-    sessionStorage.removeItem("hub_auth");
-    location.href = "login.html";
-  });
 </script>
 </body>
 </html>
